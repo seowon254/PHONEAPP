@@ -1,21 +1,35 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><title>폰 앱 시험판</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="폰 앱"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<html lang="ko"><head><meta charset="utf-8"><title>상담</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="상담"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F6F6F4" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0E0E0E" media="(prefers-color-scheme:dark)">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
 <style>
-*{box-sizing:border-box}html{scrollbar-width:none}::-webkit-scrollbar{display:none}
-body{margin:0;background:#111;color:#fff;font:16px/1.5 "Noto Sans KR",-apple-system,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));max-width:560px;margin:auto}
-h1{font-size:26px;margin:0}h2{font-size:17px;margin:28px 0 8px;color:#ffd60a}
-#상태{color:#c9c9c9;margin:4px 0 0}ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #3a3a3a;padding:12px 0;display:flex;gap:12px;justify-content:space-between;align-items:center}
-small{display:block;color:#b5b5b5;font-size:14px}button{flex:none;white-space:nowrap;font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#ffd60a;color:#111}button.흐림{background:#333;color:#fff}
-button:disabled{opacity:.5}input{font:inherit;width:100%;min-height:44px;border-radius:8px;border:1px solid #666;background:#1c1c1c;color:#fff;padding:8px 12px;margin:8px 0}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}.줄{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.끝{text-decoration:line-through;color:#aaa}[hidden]{display:none!important}
-</style></head><body>
-<h1>폰 앱 시험판</h1><p id="상태" role="status">여는 중</p>
-<section id="잠금" hidden><h2>암호</h2><label for="암호">노트북에서 정한 암호 (연습 모드는 아무 글자 4자 이상)</label><input id="암호" type="password" autocomplete="off"><button id="열기">열기</button></section>
-<section id="본문" hidden><h2>할 일</h2><ul id="할일"></ul><h2>학생</h2><ul id="학생"></ul>
-<div class="줄"><button id="동기화">지금 주고받기</button><button id="로그인" class="흐림" hidden>OneDrive 로그인</button></div></section>
-<h2>아이폰 확인</h2><ul id="확인"></ul>
+:root{color-scheme:light dark;--bg:#F6F6F4;--panel:#FFF;--ink:#111;--sub:#5C5C5C;--line:#E3E3E0;--chip:#EDEDEA;--f:#CFCFCC;--y:#FFC72C}
+@media(prefers-color-scheme:dark){:root{--bg:#0E0E0E;--panel:#181818;--ink:#F2F2F2;--sub:#A6A6A6;--line:#2A2A2A;--chip:#242424;--f:#3A3A3A}}
+*{box-sizing:border-box;min-width:0}html{scrollbar-width:none;-webkit-text-size-adjust:100%}::-webkit-scrollbar{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+body::before{content:"";position:fixed;z-index:9;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg)}
+main{max-width:460px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 20px 0}main.한장{height:100dvh}
+button,input{font:inherit;color:inherit}button{border:0;background:none;text-align:start;min-height:44px;padding:0;touch-action:manipulation}:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+h1,h2,p,ul,dl,dd{margin:0;padding:0}.s{color:var(--sub);font-size:14px}.n{font-weight:800;font-variant-numeric:tabular-nums}[hidden]{display:none!important}
+.go{display:block;width:100%;min-height:56px;border-radius:10px;background:var(--y);color:#111;font-weight:700;font-size:18px;text-align:center}.sec{min-height:56px;border-radius:10px;background:var(--chip);font-weight:700;text-align:center}
+.foot{position:sticky;bottom:0;margin-top:auto;padding:12px 0 calc(14px + env(safe-area-inset-bottom));background:var(--bg);flex:none}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.back{color:var(--sub);font-weight:500;padding-right:14px}.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}h1{font-size:27px;line-height:1.25;font-weight:900}.top .n{font-size:21px}
+input[type=text]{width:100%;min-height:50px;border:1px solid var(--f);background:var(--panel);border-radius:10px;padding:10px 14px}.find{margin-top:12px}
+.tabs{display:flex;gap:20px;margin-top:10px;border-bottom:1px solid var(--line)}.tabs button{color:var(--sub);font-weight:500;border-bottom:3px solid transparent;margin-bottom:-1px}.tabs [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr auto;gap:1px 14px;width:100%;padding:13px 0;border-bottom:1px solid var(--line);align-items:center}.row b{font-size:19px}.row .n{font-size:20px;grid-row:span 2;text-align:end}.row small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
+.row.next{background:var(--y);color:#111;border:0;border-radius:12px;padding:15px;margin:12px 0 4px}.row.next .s,.row.next small{color:#3b3000}
+.who{display:flex;justify-content:space-between;align-items:end;gap:12px;flex:none}.who .n{font-size:34px;line-height:1.05;text-align:end;white-space:nowrap}.who small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:4px}
+.bars{display:flex;gap:5px;margin:12px 0 0;flex:none}.bars i{flex:1;height:5px;border-radius:3px;background:var(--line)}.bars .on{background:var(--ink)}
+.deck{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:240px}.deck section{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;scrollbar-width:none;padding:14px 1px}.deck .big{display:flex;flex-direction:column}.big>div{margin:auto 0}.big .s{font-size:16px;margin-bottom:8px}.big b{display:block;font-size:26px;line-height:1.48;font-weight:700}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{background:var(--ink);color:var(--bg);border-radius:6px;padding:3px 10px;font-weight:700;font-size:16px}
+dt{color:var(--sub);font-size:14px;margin-top:14px}dd{font-size:17px;font-weight:500;padding:3px 0;white-space:pre-line}dd+dd{border-top:1px solid var(--line);margin-top:4px;padding-top:7px}dd.작{font-size:15px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips button{background:var(--chip);border-radius:22px;padding:0 15px;font-weight:500}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}.ans{font-size:22px;line-height:1.5;font-weight:700;margin:18px 0 10px}
+.pick{display:grid;gap:10px;margin-top:18px}.pick button{min-height:66px;border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 18px;font-size:19px;font-weight:700}.pick span{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+.toast{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:10px;padding:4px 16px;margin-bottom:10px}.toast button{font-weight:700;text-decoration:underline;flex:none}
+details{margin:26px 0 calc(30px + env(safe-area-inset-bottom))}summary{color:var(--sub);min-height:44px;line-height:44px}details p{padding:5px 0}details button{text-decoration:underline;display:block}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style></head><body><main id="app"></main><input id="파일" type="file" accept=".json,application/json" hidden aria-label="상담 자료 파일">
 <script src="config.js"></script><script src="core.js"></script><script src="app.js"></script></body></html>
