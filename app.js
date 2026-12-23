@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 연결 = !!설정.clientId;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-let P = null, 고침 = [], 말 = '', 상태 = {}, S = { v: 'list', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
+let P = null, 고침 = [], 전함 = {}, 말 = '', 상태 = {}, S = { v: 'list', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
 const db = new Promise((ok, no) => { const r = indexedDB.open('폰상담', 1); r.onupgradeneeded = () => r.result.createObjectStore('칸'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -40,6 +40,7 @@ async function 주고받기() {
 }
 async function 받아들임(글) { const p = 핵심.읽기(글); if (P && p.만든때 < P.만든때) throw new Error('지금 것보다 오래된 자료'); await 넣기('자료', 글); P = p; }
 
+const 소식 = x => (P.소식 || []).filter(n => !n.반 || n.반 === x.반), 전했나 = (x, n) => 전함[x.id]?.[n.id]?.값 ?? (x.전함 || []).includes(n.id), 남은소식 = x => 소식(x).filter(n => !전했나(x, n)).length;
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
 const 결과 = id => 고침.filter(e => e.id === id && !e.무름).at(-1), 학 = id => P.학생.find(x => x.id === id);
 const 끝남 = x => { const e = 결과(x.id); return e ? e.결과 === '상담함' : x.끝; };
@@ -52,7 +53,7 @@ function 줄들() {
   else { const o = 키(new Date()), 순 = x => { const e = 결과(x.id); return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; L = 대상.filter(x => !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); }
   return L.map((x, k) => `<button class="row${!q && !S.tab && !k ? ' next' : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : ''].filter(Boolean).join(' · '))}</span></button>`).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 끝낸 상담이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
-const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 2 · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !e.보냄 && !e.무름).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
+const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 3 · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !e.보냄 && !e.무름).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
 const 화면 = {
   list() {
     if (!P) return `<h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
@@ -62,9 +63,9 @@ const 화면 = {
   },
   stu() {
     const x = 학(S.i), e = 결과(x.id), 묶 = (t, a, c = '') => a.length ? `<dt>${t}</dt>${a.map(y => `<dd class="${c}">${esc(y)}</dd>`).join('')}` : '';
-    const 장 = [...(x.묻기.length ? [['먼저 묻기', x.묻기]] : []), ...x.장.map((t, i) => [`할 말 ${i + 1} / ${x.장.length}`, [t]])];
+    const 소 = 소식(x), 장 = [...(x.묻기.length ? [['먼저 묻기', x.묻기]] : []), ...x.장.map((t, i) => [`할 말 ${i + 1} / ${x.장.length}`, [t]])];
     return `<div><button class="back" data-a="list">← 목록</button></div><div class="who"><div><p class="s">${esc([x.반, x.학교, x.학년].filter(Boolean).join(' · '))}</p><h1>${esc(x.이름)}</h1></div><span class="n">${esc(x.점수 || '–')}<small>${esc([x.등급 && x.등급 + '등급', x.지난 && '지난번 ' + x.지난.점수].filter(Boolean).join(' · ') || (x.점수 ? '' : '점수 없음'))}</small></span></div>
-<div class="bars" aria-hidden="true">${'<i></i>'.repeat(장.length + 1)}</div><div class="deck" tabindex="0" aria-label="요약과 할 말, 옆으로 넘기기"><section><div class="tags">${x.태그.map(t => `<span>${esc(t)}</span>`).join('')}</div><dl>${묶('폰에 남긴 기록', e ? [[e.결과, e.날짜 && 글날(때(e.날짜)), e.약속].filter(Boolean).join(' · ')] : [])}${묶('요점', x.요점)}${묶('약속한 것', x.약속)}${묶('다음 할 일', x.다음 ? [x.다음] : [])}${묶('지난 통화', x.통화.map(c => `${c.때.slice(5)}${c.길이 ? ' · ' + c.길이 : ''}\n${c.글}`), '작')}${묶('상태', [x.상태].filter(Boolean), '작')}</dl></section>${장.map(([t, a]) => `<section class="big"><div><p class="s">${t}</p>${a.map(y => `<b${a.length > 1 ? ' style="margin-bottom:16px"' : ''}>${esc(y)}</b>`).join('')}</div></section>`).join('')}</div>
+<div class="bars" aria-hidden="true">${'<i></i>'.repeat(장.length + 1 + (소.length ? 1 : 0))}</div><div class="deck" tabindex="0" aria-label="요약과 할 말, 옆으로 넘기기"><section>${소.length ? `<button class="news" data-a="news">전할 소식 <b>${남은소식(x) ? 남은소식(x) + '개 남음' : '모두 전함'}</b> ›</button>` : ''}<div class="tags">${x.태그.map(t => `<span>${esc(t)}</span>`).join('')}</div><dl>${묶('폰에 남긴 기록', e ? [[e.결과, e.날짜 && 글날(때(e.날짜)), e.약속].filter(Boolean).join(' · ')] : [])}${묶('요점', x.요점)}${묶('약속한 것', x.약속)}${묶('다음 할 일', x.다음 ? [x.다음] : [])}${묶('지난 통화', x.통화.map(c => `${c.때.slice(5)}${c.길이 ? ' · ' + c.길이 : ''}\n${c.글}`), '작')}${묶('상태', [x.상태].filter(Boolean), '작')}</dl></section>${장.map(([t, a]) => `<section class="big"><div><p class="s">${t}</p>${a.map(y => `<b${a.length > 1 ? ' style="margin-bottom:16px"' : ''}>${esc(y)}</b>`).join('')}</div></section>`).join('')}${소.length ? `<section class="big"><div><p class="s">전할 소식 · 말했으면 누르기</p>${소.map(n => `<button class="chk" data-a="told" data-v="${esc(n.id)}" aria-pressed="${전했나(x, n)}"><i></i><span>${esc(n.글)}${n.자세히 ? `<small>${esc(n.자세히)}</small>` : ''}</span></button>`).join('')}</div></section>` : ''}</div>
 <div class="foot two"><button class="sec" data-a="help">막힐 때</button><button class="go" data-a="end">통화 끝</button></div>`;
   },
   help() { const x = 학(S.i); return `<div><button class="back" data-a="stu">← ${esc(x.이름)}</button></div><h1>막힐 때</h1><div class="chips">${Object.keys(x.막힘).map(t => `<button data-a="say" data-v="${esc(t)}" aria-pressed="${S.say === t}">${esc(t)}</button>`).join('')}</div><p class="ans" aria-live="polite">${S.say ? esc(x.막힘[S.say]) : '<span class="s" style="font-weight:400">방금 들은 말과 비슷한 것을 누르세요.</span>'}</p><div class="foot two"><button class="sec" data-a="stu">돌아가기</button><button class="go" data-a="end">통화 끝</button></div>`; },
@@ -81,8 +82,10 @@ const 할 = {
   r: async v => { await 남김(v); 가(v === '상담함' ? { v: 'prom' } : { v: 'list', tab: 0, q: '', toast: S.i }); }, again: async v => { await 남김('다시 걸기', v); 가({ v: 'list', tab: 0, q: '', toast: S.i }); },
   done: async () => { const t = document.getElementById('약속').value.trim(); if (t) { 결과(S.i).약속 = t; await 넣기('고침', 고침); } 가({ v: 'list', tab: 0, q: '', toast: S.i }); 주고받기(); },
   undo: async () => { const e = 결과(S.toast); if (e) { e.무름 = Date.now(); e.보냄 = 0; e.파일 = ''; await 넣기('고침', 고침); } 가({ toast: '' }); 주고받기(); },
+  news: () => { const d = 덱(); d.scrollTo({ left: d.scrollWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  told: async v => { const x = 학(S.i), n = 소식(x).find(n => n.id === v), 값 = !전했나(x, n); (전함[x.id] ||= {})[v] = { 값, 시각: Date.now() }; await 넣기('전함', 전함); const b = [...app.querySelectorAll('.chk')].find(b => b.dataset.v === v); b.setAttribute('aria-pressed', 값); app.querySelector('.news b').textContent = 남은소식(x) ? 남은소식(x) + '개 남음' : '모두 전함'; },
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
-  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표']) await 넣기(k, null); P = null; 고침 = []; 말 = ''; 가({ v: 'list', 지움: 0 }); }
+  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표', '전함']) await 넣기(k, null); P = null; 고침 = []; 전함 = {}; 말 = ''; 가({ v: 'list', 지움: 0 }); }
 };
 let 누름 = false;
 app.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || 누름) return; 누름 = true; try { await 할[b.dataset.a](b.dataset.v); } catch (x) { 말 = '저장하지 못함: ' + x.message; 가({ v: 'list' }); } finally { 누름 = false; } });
@@ -92,12 +95,12 @@ async function 점검() {
   상태.서 = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   try { 상태.남 = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {}
   try { await navigator.serviceWorker.register('sw.js'); } catch (e) { if (navigator.onLine) 상태.오류 = '오프라인 준비 오류: ' + e.message; }
-  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has('phone-v2') ? await caches.open('phone-v2') : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
+  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has('phone-v3') ? await caches.open('phone-v3') : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
   if (S.v === 'list' && document.activeElement?.id !== 'q') { const o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; }
 }
 (async () => {
   try { await 돌아옴(); } catch { 말 = '로그인'; }
-  try { 고침 = await 꺼내기('고침') || []; const 글 = await 꺼내기('자료'); if (글) P = 핵심.읽기(글); } catch (e) { 말 = '저장된 자료를 읽지 못함: ' + e.message; }
+  try { 고침 = await 꺼내기('고침') || []; 전함 = await 꺼내기('전함') || {}; const 글 = await 꺼내기('자료'); if (글) P = 핵심.읽기(글); } catch (e) { 말 = '저장된 자료를 읽지 못함: ' + e.message; }
   그림(); 점검(); 주고받기();
 })();
 }
