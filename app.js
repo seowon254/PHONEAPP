@@ -57,7 +57,7 @@ const 맞춤글 = () => { const n = 고침.filter(e => !처리됨(e)).length; re
 const 처리됨 = e => !!P?.처리한것?.includes(e.고침id);
 async function 받아들임(글) { const p = 핵심.읽기(글); if (P && p.만든때 < P.만든때) throw new Error('지금 것보다 오래된 자료'); await 넣기('자료', 글); P = p; const 옛 = Date.now() - 14 * 864e5, n = 고침.length; 고침 = 고침.filter(e => !처리됨(e) || e.시각 > 옛); if (n !== 고침.length) await 넣기('고침', 고침); }
 
-const 소식 = x => (P.소식 || []).filter(n => !n.반 || n.반 === x.반), 전했나 = (x, n) => 고침.findLast(e => e.종류 === '전함' && e.id === x.id && e.소식 === n.id && !처리됨(e))?.값 ?? (x.전함 || []).includes(n.id), 남은소식 = x => 소식(x).filter(n => !전했나(x, n)).length;
+const 소식 = x => [...(x.따로 || []), ...(P.소식 || []).filter(n => !n.반 || n.반 === x.반)], 전했나 = (x, n) => 고침.findLast(e => e.종류 === '전함' && e.id === x.id && e.소식 === n.id && !처리됨(e))?.값 ?? (x.전함 || []).includes(n.id), 남은소식 = x => 소식(x).filter(n => !전했나(x, n)).length;
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
 // 노트북이 처리한 기록은 노트북 상태를 따른다(그 뒤 노트북에서 고친 것이 보이게)
 const 내것 = id => 고침.findLast(e => e.종류 !== '전함' && e.id === id && !e.무름), 결과 = id => { const e = 내것(id); return e && !처리됨(e) ? e : 학(id)?.폰기록; }, 학 = id => P.학생.find(x => x.id === id);
@@ -71,7 +71,7 @@ function 줄들() {
   else { const o = 키(new Date()), 순 = x => { const e = 결과(x.id); return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; L = 대상.filter(x => !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); }
   return L.map((x, k) => `<button class="row${!q && !S.tab && !k ? ' next' : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : ''].filter(Boolean).join(' · '))}</span></button>`).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 끝낸 상담이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
-const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 4 · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
+const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 5 · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
 const 화면 = {
   list() {
     if (!P) return `<h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
@@ -115,7 +115,7 @@ async function 점검() {
   상태.서 = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   try { 상태.남 = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {}
   try { await navigator.serviceWorker.register('sw.js'); } catch (e) { if (navigator.onLine) 상태.오류 = '오프라인 준비 오류: ' + e.message; }
-  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has('phone-v4') ? await caches.open('phone-v4') : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
+  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has('phone-v5') ? await caches.open('phone-v5') : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
   if (S.v === 'list' && document.activeElement?.id !== 'q') { const o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; }
 }
 (async () => {
