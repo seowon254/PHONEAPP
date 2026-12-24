@@ -2,6 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 연결 = !!설정.clientId;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
+const 판 = 6, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'list', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -47,6 +48,16 @@ async function 주고받기() {
   } catch (e) { 말 = e.message === '로그인' ? '로그인' : '못 주고받음 · 기록은 폰에 있음'; }
   finally { 도는중 = false; 살짝(바뀜 || 말 !== 전말); if (또) { 또 = false; 주고받기(); } }
 }
+// ── 새 판: 뒤에서 다 받아진 뒤에만 목록 화면에 한 줄. 누를 때만 바뀌고, 통화 화면·이름 치는 중에는 안 띄움
+let 등록 = null, 새판 = false, 본때 = 0;
+const 새판줄 = () => 새판 ? '<div class="toast" role="status"><span>새 기능이 있어요</span><button data-a="fresh">누르면 바뀜</button></div>' : '';
+function 새판알림() { const t = document.getElementById('새판'); if (t && document.activeElement?.id !== 'q' && t.innerHTML !== 새판줄()) t.innerHTML = 새판줄(); }
+async function 새판보기() {
+  if (!navigator.onLine || !등록) return; if (Date.now() - 본때 > 60000) { 본때 = Date.now(); try { await 등록.update(); } catch {} }
+  try { const k = (await caches.keys()).filter(x => x.startsWith('phone-')); if (k.length && !k.includes(내칸)) 새판 = true; } catch {} 새판알림();
+}
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { 새판 = true; 새판알림(); });
+app.addEventListener('focusout', () => setTimeout(새판알림));
 // 뒤에서 온 자료는 보던 화면을 건드리지 않는다: 이름을 치는 중이면 줄만, 통화 화면이면 그대로
 function 살짝(다시) {
   if (S.v !== 'list') { if (P && S.i && !학(S.i)) 가({ v: 'list', i: '' }); return; }
@@ -71,12 +82,12 @@ function 줄들() {
   else { const o = 키(new Date()), 순 = x => { const e = 결과(x.id); return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; L = 대상.filter(x => !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); }
   return L.map((x, k) => `<button class="row${!q && !S.tab && !k ? ' next' : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : ''].filter(Boolean).join(' · '))}</span></button>`).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 끝낸 상담이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
-const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 5 · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
+const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 ${판} · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
 const 화면 = {
   list() {
-    if (!P) return `<h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
+    if (!P) return `<div id="새판">${새판줄()}</div><h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
     const 대상 = P.학생.filter(x => !x.쉼), n = 대상.filter(끝남).length;
-    return `${S.toast ? `<div class="toast" role="status"><span>${esc(학(S.toast)?.이름)} · ${esc(내것(S.toast)?.결과)}</span><button data-a="undo">되돌리기</button></div>` : ''}<div class="top"><h1>상담</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)} · ${esc(P.만든때.slice(5, 16))} 자료<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">OneDrive 로그인</button>' : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}
+    return `<div id="새판">${새판줄()}</div>${S.toast ? `<div class="toast" role="status"><span>${esc(학(S.toast)?.이름)} · ${esc(내것(S.toast)?.결과)}</span><button data-a="undo">되돌리기</button></div>` : ''}<div class="top"><h1>상담</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)} · ${esc(P.만든때.slice(5, 16))} 자료<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">OneDrive 로그인</button>' : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}
 <input class="find" id="q" type="text" value="${esc(S.q)}" placeholder="이름 찾기 (초성도 됨)" aria-label="학생 이름 찾기" autocomplete="off"><div class="tabs"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${!!S.tab}">끝 ${n}</button></div><div id="rows">${줄들()}</div>${상태칸()}`;
   },
   stu() {
@@ -103,20 +114,22 @@ const 할 = {
   undo: async () => { const e = 내것(S.toast); if (e) await 다시고침(e, { 무름: Date.now() }); 가({ toast: '' }); },
   news: () => { const d = 덱(); d.scrollTo({ left: d.scrollWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
   told: async v => { const x = 학(S.i), n = 소식(x).find(n => n.id === v); if (!n) return 그림(); const 값 = !전했나(x, n); 고침.push({ 고침id: crypto.randomUUID(), 종류: '전함', id: x.id, 소식: v, 값, 시각: Date.now() }); await 넣기('고침', 고침); 주고받기(); const b = [...app.querySelectorAll('.chk')].find(b => b.dataset.v === v); b.setAttribute('aria-pressed', 값); app.querySelector('.news b').textContent = 남은소식(x) ? 남은소식(x) + '개 남음' : '모두 전함'; },
+  fresh: () => location.reload(),
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
   wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표', '전함']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'list', 지움: 0 }); }
 };
 let 누름 = false;
 app.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || 누름) return; 누름 = true; try { await 할[b.dataset.a](b.dataset.v); } catch (x) { 말 = '저장하지 못함: ' + x.message; 가({ v: 'list' }); } finally { 누름 = false; } });
 파일칸.addEventListener('change', async () => { const f = 파일칸.files[0]; if (!f) return; try { await 받아들임(await f.text()); 말 = ''; } catch (e) { 말 = '불러오지 못함: ' + (e instanceof SyntaxError ? '상담 자료 파일이 아님' : e.message); } 가({ v: 'list', toast: '' }); });
-addEventListener('online', 주고받기); addEventListener('visibilitychange', () => document.hidden || 주고받기());
-setInterval(() => document.hidden || 주고받기(), 30000); // 켜 둔 동안만 — 아이폰은 앱이 뒤로 가면 멈춘다
+addEventListener('online', 주고받기); addEventListener('visibilitychange', () => { if (!document.hidden) { 주고받기(); 새판보기(); } });
+setInterval(() => { if (!document.hidden) { 주고받기(); 새판보기(); } }, 30000); // 켜 둔 동안만 — 아이폰은 앱이 뒤로 가면 멈춘다
 async function 점검() {
   상태.서 = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   try { 상태.남 = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {}
-  try { await navigator.serviceWorker.register('sw.js'); } catch (e) { if (navigator.onLine) 상태.오류 = '오프라인 준비 오류: ' + e.message; }
-  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has('phone-v5') ? await caches.open('phone-v5') : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
+  try { 등록 = await navigator.serviceWorker.register('sw.js'); } catch (e) { if (navigator.onLine) 상태.오류 = '오프라인 준비 오류: ' + e.message; }
+  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has(내칸) ? await caches.open(내칸) : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
   if (S.v === 'list' && document.activeElement?.id !== 'q') { const o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; }
+  새판보기();
 }
 (async () => {
   try { await 돌아옴(); } catch { 말 = '로그인'; }
