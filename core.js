@@ -39,5 +39,15 @@
   const 꼴 = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   // 붙여 넣은 통화 기록 머리(앞 6줄)에 적힌 통화 날짜
   const 통화날 = 글 => { const m = /(20\d\d)\s?[-.\/년]\s?(\d{1,2})\s?[-.\/월]\s?(\d{1,2})/.exec(String(글 || '').split('\n').slice(0, 6).join('\n')); if (!m) return ''; const d = new Date(+m[1], m[2] - 1, +m[3]); return d.getDate() === +m[3] && d <= new Date() ? 꼴(d) : ''; };
-  g.핵심 = { 파일이름, 초성, 읽기, 번호, 뽑기, 기한, 통화날 };
+  // '쎈 457 460 471~475' → 쎈 457, 쎈 460, 쎈 471 … 번호 앞 교재 이름을 이어 붙임. 번호가 없으면 글 그대로 한 개
+  function 밀린(글) {
+    const out = []; let 앞 = '', 수뒤 = false;
+    for (const t of String(글 || '').replace(/\s*[~～]\s*/g, '~').split(/[\s,，、]+/).filter(Boolean)) {
+      const m = /^(\d{1,5}(?:-\d{1,3})?)(?:~(\d{1,5}))?번?$/.exec(t);
+      if (!m) { 앞 = 수뒤 || !앞 ? t : 앞 + ' ' + t; 수뒤 = false; continue; }
+      수뒤 = true; const a = +m[1], b = +m[2]; if (m[2] && b >= a && b - a < 50) for (let i = a; i <= b; i++) out.push((앞 + ' ' + i).trim()); else out.push((앞 + ' ' + m[1] + (m[2] ? '~' + m[2] : '')).trim());
+    }
+    if (앞 && !수뒤) out.push(앞); return [...new Set(out.map(x => x.slice(0, 60)))].slice(0, 80);
+  }
+  g.핵심 = { 밀린, 파일이름, 초성, 읽기, 번호, 뽑기, 기한, 통화날 };
 })(globalThis);
