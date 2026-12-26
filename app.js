@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 연결 = !!설정.clientId;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 12, 내칸 = 'phone-v' + 판;
+const 판 = 13, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -100,10 +100,27 @@ function 알리기(말, 되) { S.toast = '-'; S.일말 = 말; S.되 = 되; clear
 const 오늘숙제 = () => { const o = 키(new Date()); return 반들().reduce((n, b) => n + b.학생.filter(x => 숙제(x.id).기록.some(r => r.날 === o && r.반 === b.이름)).length, 0); };
 const 결석줄 = a => `<div class="일 결"><span><em>${esc(a.이름)}</em> ${esc(a.반)}<small>${esc(a.글)} 기록 없음</small></span><button data-a="att" data-v="${esc(a.번호 + '|결석')}">결석</button><button data-a="att" data-v="${esc(a.번호 + '|보충 응시')}">보충 봄</button></div>`;
 // ── 첫 화면 메뉴: 무엇을 하는 곳인지 이름 + 한 줄. 숫자는 지금 남은 것만
+// 아이콘: 글자 없이 꽉 찬 면, 검정 판에 노랑 한 곳(UI 디자인 규칙 §2-1)
+const 그림들 = {
+  list: '<path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .7-.2 1z"/><circle class="노" cx="17.5" cy="6.5" r="3.5"/>',
+  todo: '<rect class="노" x="3" y="4" width="6" height="6" rx="1.5"/><rect x="11" y="5" width="10" height="4" rx="1.5"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><rect x="11" y="15" width="10" height="4" rx="1.5"/>',
+  hwc: '<path d="M5 3h11a2 2 0 0 1 2 2v7a6 6 0 0 0-6 9H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path class="판" d="M6 6.5h9v1.8H6zM6 10.5h6v1.8H6z"/><circle class="노" cx="17.5" cy="17.5" r="4"/>',
+  abs: '<circle cx="10" cy="7.5" r="4.5"/><path d="M2 21c0-4.5 3.5-7 8-7 1.3 0 2.5.2 3.5.6V21z"/><rect class="노" x="15" y="16" width="7" height="3.6" rx="1"/>',
+  exam: '<path d="M5 4h14a2 2 0 0 1 2 2v2.5H3V6a2 2 0 0 1 2-2zM3 10.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><rect class="노" x="13" y="13" width="5.5" height="5.5" rx="1"/>',
+  cls: '<circle cx="5" cy="9" r="3"/><circle cx="19" cy="9" r="3"/><path d="M0 20c0-4 2-6.5 5-6.5.9 0 1.7.2 2.4.6C6 15.5 5.3 17.5 5.3 20zM24 20c0-4-2-6.5-5-6.5-.9 0-1.7.2-2.4.6 1.4 1.4 2.1 3.4 2.1 5.9z"/><circle class="노" cx="12" cy="7" r="3.7"/><path class="노" d="M6.8 20c0-5 2-7.8 5.2-7.8s5.2 2.8 5.2 7.8z"/>'
+}, 그림표 = a => `<svg viewBox="0 0 24 24" aria-hidden="true">${그림들[a]}</svg>`;
+// 노란 칸은 하나만 = 지금 할 것. 기한 지난 일 → 다음 전화 → 결석 확인 순서, 없으면 조용한 한 줄
+function 지금칸(전화, 결) {
+  const 급 = 급칸(); if (급) return 급;
+  const 살 = '<svg class="살" viewBox="0 0 60 60" aria-hidden="true"><path d="M4 28 56 4 29 36z"/><path d="M56 4 38 56 29 36z"/></svg>';
+  if (전화.length) { const x = 전화[0]; return `<button class="지금" data-a="open" data-v="${esc(x.id)}"><span>다음 전화</span><strong>${esc(x.이름)}</strong><small>${esc([x.반, 오른쪽(x)].filter(Boolean).join(', '))}</small>${x.점수 ? `<i>${esc(x.점수)}</i>` : ''}${살}</button>`; }
+  if (결) return `<button class="지금" data-a="abs"><span>지금 할 것</span><strong>결석 확인 ${결}명</strong><small>안 왔는지, 나중에 봤는지 누르기</small>${살}</button>`;
+  return '<p class="쉼">급한 일은 없습니다.</p>';
+}
 function 메뉴() {
-  const 남 = P.학생.filter(x => !x.쉼 && !x.상담밖 && !끝남(x)).length, 일 = 할것(모든할일()), 말 = 말할것(모든할일()).length, 결 = 결석들().length, 시 = 시험들(), 숙 = 오늘숙제();
-  const 칸 = (a, 이름, n, 글) => `<button data-a="${a}"><b>${이름}${n ? `<i>${n}</i>` : ''}</b><small>${esc(글)}</small></button>`;
-  return `${급칸()}<h2>전화</h2><div class="타">${칸('list', '상담 전화', 남, 남 ? '전화할 학생과 할 말' : '모두 끝냈어요')}${칸('todo', '할 일', 일.length, 말 ? `말씀드릴 것 ${말}개 있음` : '통화에서 약속한 것')}</div><h2>수업</h2><div class="타">${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 0, 시.length ? `${시[0].학교} ${디(시[0].날짜)}` : '잡힌 시험 없음')}${칸('cls', '우리 반', 0, '반별 학생 보기')}</div>`;
+  const 전화 = 남은전화(), 일 = 할것(모든할일()), 말 = 말할것(모든할일()).length, 결 = 결석들().length, 시 = 시험들(), 숙 = 오늘숙제();
+  const 칸 = (a, 이름, n, 글) => `<button data-a="${a}">${그림표(a)}<b>${이름}</b>${n ? `<i>${esc(n)}</i>` : ''}<small>${esc(글)}</small></button>`;
+  return `${지금칸(전화, 결)}<nav class="타">${칸('list', '상담 전화', 전화.length, 전화.length ? '전화할 학생과 할 말' : '모두 끝냈어요')}${칸('todo', '할 일', 일.length, 말 ? `말씀드릴 것 ${말}개 있음` : '통화에서 약속한 것')}${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 시.length ? 디(시[0].날짜) : '', 시.length ? `${시[0].학교} ${시[0].학년}` : '잡힌 시험 없음')}${칸('cls', '우리 반', 0, '점수, 숙제, 지난 통화')}</nav>`;
 }
 const 숙줄 = x => { const h = 숙제(x.id), v = 표시(x.id), 전 = h.기록.find(r => r.반 === S.반 && r.날 < S.날); return `<div class="숙"><button data-a="hwi" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><small>${h.밀림.length ? `<strong>밀린 ${h.밀림.length}</strong>` : '밀린 것 적기'}${전 ? ` · ${글날(때(전.날)).replace(/\(.*/, '')} ${esc(전.값)}` : ''}</small></button><div role="group" aria-label="${esc(x.이름)} 숙제">${Object.keys(값말).map(k => `<button data-a="hwm" data-v="${esc(x.id + '|' + k)}" aria-pressed="${v === k}" aria-label="${값말[k]}" class="${k === '결석' ? '결' : k === '○' ? '동' : '노'}">${k}</button>`).join('')}</div></div>`; };
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
@@ -117,11 +134,12 @@ const 디 = d => { const n = Math.round((때(d) - 때(키(new Date()))) / 864e5)
 const 시험들 = () => (P.시험일정 || []).filter(e => e.날짜 >= 키(new Date()));
 const 시험줄 = () => 시험들().map(e => { const L = e.학생.map(학).filter(Boolean); return `<div class="row"><b>${esc(e.학교)} ${esc(e.학년)}</b><span class="n">${esc(디(e.날짜))}<small>${esc(글날(때(e.날짜)))}</small></span><span class="s">${esc([e.과목 || '수학', L.length ? `내 학생 ${L.length}명 · ${L.map(x => x.이름).join(', ')}` : '내 학생 없음'].join(' · '))}</span></div>`; }).join('') || '<p class="s" style="padding:26px 0">앞으로 잡힌 시험이 없습니다. 노트북 내신 기간 표에 넣으면 여기에도 나옵니다.</p>';
 const 반줄 = () => { const L = P.학생.filter(x => !x.쉼); return [...new Set(L.map(x => x.반))].map(b => `<h2 style="font-size:15px;margin-top:18px;color:var(--sub)">${esc(b || '반 없음')}</h2>` + L.filter(x => x.반 === b).map(한줄).join('')).join(''); };
+const 남은전화 = () => { const o = 키(new Date()), 순 = x => { const e = 결과(x.id); return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; return P.학생.filter(x => !x.쉼 && !x.상담밖 && !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); };
 function 줄들() {
   if (S.v === 'home' && !S.q.trim()) return 메뉴();
   const q = S.q.replace(/\s/g, ''), 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖); let L;
   if (q) L = P.학생.filter(x => x.이름.includes(q) || 핵심.초성(x.이름).includes(q)); else if (S.tab === 1) L = 대상.filter(끝남);
-  else { const o = 키(new Date()), 순 = x => { const e = 결과(x.id); return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; L = 대상.filter(x => !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); }
+  else L = 남은전화();
   return L.map((x, k) => 한줄(x, !q && !S.tab && !k ? ' next' : '')).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 끝낸 상담이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
 const 한줄 = (x, 꼴) => `<button class="row${typeof 꼴 === 'string' ? 꼴 : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : '', 말할것(할일들(x)).length ? `말씀드릴 것 ${말할것(할일들(x)).length}` : ''].filter(Boolean).join(' · '))}</span></button>`;
@@ -131,7 +149,7 @@ const 뒤로 = { home: '메뉴', list: '상담 전화', cls: '우리 반' }, 온
 const 화면 = {
   home() {
     if (!P) return `<div id="새판">${새판줄()}</div><h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
-    return `<div id="새판">${새판줄()}</div><h1>메뉴</h1><p class="s">${esc(P.만든때.slice(5, 16))} 자료<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">OneDrive 로그인</button>' : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}${찾기칸()}<div id="rows">${줄들()}</div>${상태칸()}`;
+    return `<div id="새판">${새판줄()}</div><h1 class="오늘">${(d => `<b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일`)(new Date())}</h1><p class="s">노트북 자료 ${esc(P.만든때.slice(5, 16))}<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">OneDrive 로그인</button>' : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}${찾기칸()}<div id="rows">${줄들()}</div>${상태칸()}`;
   },
   list() {
     const 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖), n = 대상.filter(끝남).length;
@@ -221,7 +239,7 @@ async function 점검() {
   상태.서 = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   try { 상태.남 = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {}
   try { 등록 = await navigator.serviceWorker.register('sw.js'); } catch (e) { if (navigator.onLine) 상태.오류 = '오프라인 준비 오류: ' + e.message; }
-  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has(내칸) ? await caches.open(내칸) : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 8'; } catch { 상태.파일 = '없음'; }
+  try { await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 8000))]); const c = await caches.has(내칸) ? await caches.open(내칸) : null; 상태.파일 = (c ? (await c.keys()).length : 0) + ' / 9'; } catch { 상태.파일 = '없음'; }
   if (S.v === 'home' && document.activeElement?.id !== 'q') { const o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; }
   새판보기();
 }

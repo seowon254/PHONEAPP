@@ -1,5 +1,5 @@
 // 화면 파일만 저장한다. 학생 자료·로그인·OneDrive 응답은 여기에 저장하지 않는다.
-const 판 = 'phone-v12', 파일 = ['./', 'index.html', 'app.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const 판 = 'phone-v13', 파일 = ['./', 'index.html', 'app.js', 'core.js', 'config.js', 'manifest.webmanifest', 'icon-180.png', 'oswald.woff2', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(판).then(c => c.addAll(파일.map(x => new Request(x, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('phone-') && x !== 판).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
