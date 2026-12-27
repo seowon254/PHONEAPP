@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 15, 내칸 = 'phone-v' + 판;
+const 판 = 16, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -44,14 +44,14 @@ async function 풀기(글) {
   try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct))); } catch { await 넣기('잠긴것', e); throw new Error('암호'); }
 }
 async function 잠그기(o) { const z = await 꺼내기('열쇠'); if (!z) throw new Error('암호'); const iv = crypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ v: 1, n: z.n, salt: z.salt, iv: 묶(iv), ct: 묶(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, z.k, new TextEncoder().encode(JSON.stringify(o)))) }); }
-const 암호칸 = () => '<label for="암호" style="display:block;margin:10px 0 6px;font-weight:700">자료 암호 (처음 한 번)</label><input id="암호" type="password" autocomplete="current-password" style="width:100%;font-size:17px;padding:12px;margin-bottom:10px"><button class="go" data-a="unlock">열기</button>' + (S.암호틀림 ? '<p role="status">암호가 맞지 않아요. 다시 적어 주세요.</p>' : '');
+const 암호칸 = () => '<label for="암호" style="display:block;margin:10px 0 6px;font-weight:700">자료 암호 (처음 한 번)</label><input id="암호" type="password" autocapitalize="off" autocomplete="current-password" style="width:100%;font-size:17px;padding:12px;margin-bottom:10px"><button class="go" data-a="unlock">열기</button>' + (S.암호틀림 ? '<p role="status">암호가 맞지 않아요. 다시 적어 주세요.</p>' : '');
 // 연결 시험: 가짜 학생 3명, 암호도 시험용(비밀 아님). 노트북이 없어도 폰 ↔ Dropbox를 볼 수 있게 폰이 첫 자료를 만들어 올림
 async function 가짜올리기() {
   const e = { salt: 묶(crypto.getRandomValues(new Uint8Array(16))), n: 310000 }, z = await 열쇠만들기('연습암호1227', e), iv = crypto.getRandomValues(new Uint8Array(12)), t = new Date(Date.now() + 9 * 36e5).toISOString();
   const o = { 종류: '폰상담', 판: 1, 만든때: t.slice(0, 19).replace('T', ' '), 시험: '가짜', 소식: [], 처리한것: [], 학생: ['김사과', '이포도', '박딸기'].map((이름, i) => ({ id: 'x' + i, 이름, 반: '연습반', 학교: '가상고', 학년: '고1', 점수: String(70 + i), 상태: '', 코드: 'got', 기한: '', 쉼: false, 끝: false, 장: ['가짜 학생입니다.'], 요점: [], 약속: [], 전함: [], 폰기록: null })) };
   const r = await 드롭('content.dropboxapi.com/2/files/upload', { path: '/폰상담.json', mode: 'add', mute: true }, JSON.stringify({ v: 1, ...e, iv: 묶(iv), ct: 묶(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, z.k, new TextEncoder().encode(JSON.stringify(o)))) })); if (!r.ok) throw new Error('보내기 ' + r.status);
 }
-const 연결시험줄 = () => 시험중 ? `<div class="toast 줄" role="status"><span>연결 시험 중 · 가짜 학생${말 === '암호' ? ' · 암호는 연습암호1227' : 고침.length ? ` · 올라간 기록 ${고침.filter(e => e.보냄).length}/${고침.length}` : ''}</span><button data-a="testoff">끝내기</button></div>` : '';
+const 연결시험줄 = () => 시험중 ? `<div class="toast 줄" role="status"><span>연결 시험 중 · 가짜 학생${말 === '암호' ? ' · 암호는 1227' : 고침.length ? ` · 올라간 기록 ${고침.filter(e => e.보냄).length}/${고침.length}` : ''}</span><button data-a="testoff">끝내기</button></div>` : '';
 let 도는중 = false, 또 = false;
 async function 주고받기() {
   if (!연결 || !navigator.onLine) return; if (도는중) { 또 = true; return; } 도는중 = true; let 바뀜 = false; const 전말 = 말;
@@ -299,7 +299,7 @@ const 할 = {
   fresh: () => location.reload(),
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
   teston: () => { localStorage.setItem('연결시험', '1'); location.reload(); }, testoff: () => { localStorage.removeItem('연결시험'); location.reload(); },
-  unlock: async () => { const e = await 꺼내기('잠긴것'), z = await 열쇠만들기(document.getElementById('암호').value, e); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct)); } catch { S.암호틀림 = 1; return 그림(); } S.암호틀림 = 0; await 넣기('열쇠', z); await 넣기('잠긴것', null); 말 = ''; await 주고받기(); 그림(); },
+  unlock: async () => { const e = await 꺼내기('잠긴것'), z = await 열쇠만들기((w => 시험중 && w === '1227' ? '연습암호1227' : w)(document.getElementById('암호').value.trim()), e); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct)); } catch { S.암호틀림 = 1; return 그림(); } S.암호틀림 = 0; await 넣기('열쇠', z); await 넣기('잠긴것', null); 말 = ''; await 주고받기(); 그림(); },
   wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표', '전함', '열쇠', '잠긴것']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'home', 지움: 0 }); }
 };
 function 켬그림() { app.querySelectorAll('.chk').forEach((b, i) => { b.dataset.on = S.후보[i].켬 ? 1 : 0; b.setAttribute('aria-checked', S.후보[i].켬); }); app.querySelector('[data-a=keep]').textContent = 넣을글(); }
