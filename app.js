@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 20, 내칸 = 'phone-v' + 판;
+const 판 = 21, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -103,7 +103,6 @@ function 할일들(x) {
 }
 const 모든할일 = () => P.학생.flatMap(할일들), 순서 = (a, b) => (a.날 || '9').localeCompare(b.날 || '9') || a.남몫 - b.남몫 || (b.때 || '').localeCompare(a.때 || ''), 늦음 = h => h.상태 === '할' && !!h.날 && h.날 < 키(new Date()), 며칠 = d => Math.round((때(키(new Date())) - 때(d)) / 864e5), 기한글 = h => !h.날 ? '' : h.상태 !== '할' ? 글날(때(h.날)) : 늦음(h) ? `${글날(때(h.날))}까지 · ${며칠(h.날)}일 지남` : h.날 === 키(new Date()) ? '오늘까지' : 글날(때(h.날)) + '까지', 할것 = L => L.filter(h => h.상태 === '할').sort(순서), 말할것 = L => L.filter(h => h.상태 === '함');
 const 할줄 = (h, 이름 = true) => `<button class="일${이름 ? ' 쓸' : ''}" data-m="${h.상태 === '함' ? '말씀드림' : '확인함'}" data-a="item" data-v="${esc(h.x.id + '|' + h.번호)}"><span>${이름 ? `<em>${esc(h.x.이름)}</em> ` : ''}${esc(h.글)}</span>${h.결과 || h.날 || h.때 ? `<small>${esc([h.결과 && '→ ' + h.결과, 기한글(h), h.때 && 글날(때(h.때)) + ' 통화'].filter(Boolean).join(' · '))}</small>` : ''}</button>`;
-const 급칸 = () => { const 급 = 할것(모든할일()).filter(늦음); return 급.length ? `<section class="할 급" role="alert"><button class="할머" data-a="todo">기한 지남 ${급.length}<span>${급.length > 3 ? '모두 보기 ›' : '확인하면 사라짐'}</span></button>${급.slice(0, 3).map(h => 할줄(h)).join('')}</section>` : ''; };
 const 찾은일 = () => { const [i, n] = S.일.split('|'), x = 학(i); return x && 할일들(x).find(h => h.번호 === n); };
 async function 할일고침(x, 번호, 글, o) { 고침.push({ 고침id: crypto.randomUUID(), 종류: '할일', id: x.id, 번호, 글, 시각: Date.now(), ...o }); await 넣기('고침', 고침); 주고받기(); }
 // ── 반 일: 숙제 검사 ○△✕ · 밀린 번호 · 결석 확인. 노트북이 처리한 것은 노트북 자료(P.숙제·P.결석)를 따른다
@@ -134,9 +133,8 @@ const 그림들 = {
   exam: '<path d="M5 4h14a2 2 0 0 1 2 2v2.5H3V6a2 2 0 0 1 2-2zM3 10.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><rect class="노" x="13" y="13" width="5.5" height="5.5" rx="1"/>',
   cls: '<circle cx="5" cy="9" r="3"/><circle cx="19" cy="9" r="3"/><path d="M0 20c0-4 2-6.5 5-6.5.9 0 1.7.2 2.4.6C6 15.5 5.3 17.5 5.3 20zM24 20c0-4-2-6.5-5-6.5-.9 0-1.7.2-2.4.6 1.4 1.4 2.1 3.4 2.1 5.9z"/><circle class="노" cx="12" cy="7" r="3.7"/><path class="노" d="M6.8 20c0-5 2-7.8 5.2-7.8s5.2 2.8 5.2 7.8z"/>'
 }, 그림표 = a => `<svg viewBox="0 0 24 24" aria-hidden="true">${그림들[a]}</svg>`;
-// 노란 칸은 하나만 = 지금 할 것. 기한 지난 일 → 다음 전화 → 결석 확인 순서, 없으면 조용한 한 줄
+// 노란 칸은 하나만 = 지금 할 것. 다음 전화 → 결석 확인 순서(통화에서 약속한 일은 매번 띄우지 않음, 12-27 22:33 선생님), 없으면 조용한 한 줄
 function 지금칸(전화, 결) {
-  const 급 = 급칸(); if (급) return 급;
   const 살 = '<svg class="살" viewBox="0 0 60 60" aria-hidden="true"><path d="M4 28 56 4 29 36z"/><path d="M56 4 38 56 29 36z"/></svg>';
   if (전화.length) { const x = 전화[0]; return `<button class="지금" data-a="open" data-v="${esc(x.id)}"><span>다음 전화</span><strong>${esc(x.이름)}</strong><small>${esc([x.반, 오른쪽(x)].filter(Boolean).join(', '))}</small>${x.점수 ? `<i>${esc(x.점수)}</i>` : ''}${살}</button>`; }
   if (결) return `<button class="지금" data-a="abs"><span>지금 할 것</span><strong>결석 확인 ${결}명</strong><small>안 왔는지, 나중에 봤는지 누르기</small>${살}</button>`;
@@ -145,7 +143,7 @@ function 지금칸(전화, 결) {
 function 메뉴() {
   const 전화 = 남은전화(), 일 = 할것(모든할일()), 말 = 말할것(모든할일()).length, 결 = 결석들().length, 시 = 시험들(), 숙 = 오늘숙제();
   const 칸 = (a, 이름, n, 글) => `<button data-a="${a}">${그림표(a)}<b>${이름}</b>${n ? `<i>${esc(n)}</i>` : ''}<small>${esc(글)}</small></button>`;
-  return `${지금칸(전화, 결)}<nav class="타">${칸('list', '상담 전화', 전화.length, 전화.length ? '전화할 학생과 할 말' : '전화는 다 했어요')}${칸('todo', '할 일', 일.length, 말 ? `말씀드릴 것 ${말}개 있음` : '통화에서 약속한 것')}${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 시.length ? 디(시[0].날짜) : '', 시.length ? `${시[0].학교} ${시[0].학년}` : '잡힌 시험 없음')}${칸('cls', '우리 반', 0, '점수, 숙제, 지난 통화')}</nav>`;
+  return `${지금칸(전화, 결)}<nav class="타">${칸('list', '상담 전화', 전화.length, 전화.length ? '전화할 학생과 할 말' : '전화는 다 했어요')}${칸('todo', '할 일', 0, [일.length && `남은 것 ${일.length}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(' · ') || '남은 것 없음')}${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 시.length ? 디(시[0].날짜) : '', 시.length ? `${시[0].학교} ${시[0].학년}` : '잡힌 시험 없음')}${칸('cls', '우리 반', 0, '점수, 숙제, 지난 통화')}</nav>`;
 }
 const 숙줄 = x => { const h = 숙제(x.id), v = 표시(x.id), 전 = h.기록.find(r => r.반 === S.반 && r.날 < S.날); return `<div class="숙"><button data-a="hwi" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><small>${h.밀림.length ? `<strong>밀린 ${h.밀림.length}</strong>` : '밀린 것 적기'}${전 ? ` · ${글날(때(전.날)).replace(/\(.*/, '')} ${esc(전.값)}` : ''}</small></button><div role="group" aria-label="${esc(x.이름)} 숙제">${Object.keys(값말).map(k => `<button data-a="hwm" data-v="${esc(x.id + '|' + k)}" aria-pressed="${v === k}" aria-label="${값말[k]}" class="${k === '결석' ? '결' : k === '○' ? '동' : '노'}">${k}</button>`).join('')}</div></div>`; };
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
