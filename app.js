@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 16, 내칸 = 'phone-v' + 판;
+const 판 = 17, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -51,7 +51,7 @@ async function 가짜올리기() {
   const o = { 종류: '폰상담', 판: 1, 만든때: t.slice(0, 19).replace('T', ' '), 시험: '가짜', 소식: [], 처리한것: [], 학생: ['김사과', '이포도', '박딸기'].map((이름, i) => ({ id: 'x' + i, 이름, 반: '연습반', 학교: '가상고', 학년: '고1', 점수: String(70 + i), 상태: '', 코드: 'got', 기한: '', 쉼: false, 끝: false, 장: ['가짜 학생입니다.'], 요점: [], 약속: [], 전함: [], 폰기록: null })) };
   const r = await 드롭('content.dropboxapi.com/2/files/upload', { path: '/폰상담.json', mode: 'add', mute: true }, JSON.stringify({ v: 1, ...e, iv: 묶(iv), ct: 묶(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, z.k, new TextEncoder().encode(JSON.stringify(o)))) })); if (!r.ok) throw new Error('보내기 ' + r.status);
 }
-const 연결시험줄 = () => 시험중 ? `<div class="toast 줄" role="status"><span>연결 시험 중 · 가짜 학생${말 === '암호' ? ' · 암호는 1227' : 고침.length ? ` · 올라간 기록 ${고침.filter(e => e.보냄).length}/${고침.length}` : ''}</span><button data-a="testoff">끝내기</button></div>` : '';
+const 연결시험줄 = () => 시험중 ? `<div class="toast 줄" role="status"><span id="시험글">연결 시험 중 · 가짜 학생${말 === '암호' ? ' · 암호는 1227' : 고침.length ? ` · 올라간 기록 ${고침.filter(e => e.보냄).length}/${고침.length}` : ''}</span><button data-a="testoff">끝내기</button></div>` : '';
 let 도는중 = false, 또 = false;
 async function 주고받기() {
   if (!연결 || !navigator.onLine) return; if (도는중) { 또 = true; return; } 도는중 = true; let 바뀜 = false; const 전말 = 말;
@@ -87,6 +87,7 @@ function 살짝(다시) {
   if (S.v !== 'home' && S.v !== 'list') { if (P && S.i && !학(S.i)) 가({ v: 'home', i: '' }); return; }
   if (document.activeElement?.id === 'q') { document.getElementById('rows').innerHTML = 줄들(); return; }
   if (다시) { const y = scrollY, o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; scrollTo(0, y); } else { const t = document.getElementById('맞춤'); if (t) t.textContent = 맞춤글(); }
+  const z = document.getElementById('시험글'), n = z && document.createRange().createContextualFragment(연결시험줄()).getElementById('시험글'); if (n) z.textContent = n.textContent;
 }
 const 맞춤글 = () => { const n = 고침.filter(e => !처리됨(e)).length; return 연결 && 맞춤 ? ` · ${new Date(맞춤).toTimeString().slice(0, 5)} 맞춤${n ? ` · 노트북에 갈 것 ${n}` : ''}` : ''; };
 const 처리됨 = e => !!P?.처리한것?.includes(e.고침id);
