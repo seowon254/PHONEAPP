@@ -1,51 +1,75 @@
 'use strict';
 {
-const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 연결 = !!설정.clientId;
+const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 14, 내칸 = 'phone-v' + 판;
+const 판 = 15, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
-const db = new Promise((ok, no) => { const r = indexedDB.open('폰상담', 1); r.onupgradeneeded = () => r.result.createObjectStore('칸'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const db = new Promise((ok, no) => { const r = indexedDB.open(시험중 ? '폰상담_시험' : '폰상담', 1); r.onupgradeneeded = () => r.result.createObjectStore('칸'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const 넣기 = async (k, v) => { const t = (await db).transaction('칸', 'readwrite'); t.objectStore('칸').put(v, k); return new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); };
 const 꺼내기 = async k => { const r = (await db).transaction('칸').objectStore('칸').get(k); return new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); };
 
-// ── OneDrive (앱 등록 뒤에만)
+// ── Dropbox (앱 등록 뒤에만): 비밀 키 없이(PKCE), 앱 전용 폴더만. 학생 자료는 암호로 잠근 채로만 오감
 const b64u = u => btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), 여기 = () => new URL('./', location.href).href;
 async function 로그인() {
   const v = b64u(crypto.getRandomValues(new Uint8Array(48))), state = b64u(crypto.getRandomValues(new Uint8Array(16))); await 넣기('로그인중', { v, state });
   const c = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
-  location.href = 설정.로그인 + '/authorize?' + new URLSearchParams({ client_id: 설정.clientId, response_type: 'code', redirect_uri: 여기(), scope: 설정.권한, state, code_challenge: c, code_challenge_method: 'S256' });
+  location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({ client_id: 설정.clientId, response_type: 'code', token_access_type: 'offline', redirect_uri: 여기(), state, code_challenge: c, code_challenge_method: 'S256' });
 }
 async function 표받기(더) {
-  const r = await fetch(설정.로그인 + '/token', { method: 'POST', body: new URLSearchParams({ client_id: 설정.clientId, scope: 설정.권한, ...더 }) }), j = await r.json();
-  if (!r.ok) { await 넣기('표', null); throw new Error('로그인'); } await 넣기('표', { a: j.access_token, r: j.refresh_token, 끝: Date.now() + (j.expires_in - 120) * 1000 }); return j.access_token;
+  const r = await fetch('https://api.dropboxapi.com/oauth2/token', { method: 'POST', body: new URLSearchParams({ client_id: 설정.clientId, ...더 }) });
+  if (r.status === 400 || r.status === 401) { await 넣기('표', null); throw new Error('로그인'); } if (!r.ok) throw new Error('표 ' + r.status); // 서버가 잠깐 아픈 것이면 로그인은 그대로 둠
+  const j = await r.json(); await 넣기('표', { a: j.access_token, r: j.refresh_token || 더.refresh_token, 끝: Date.now() + (j.expires_in - 120) * 1000 }); return j.access_token;
 }
 async function 돌아옴() {
   const q = new URLSearchParams(location.search); if (!q.has('code') && !q.has('error')) return; const s = await 꺼내기('로그인중'); history.replaceState(null, '', 여기()); await 넣기('로그인중', null);
   if (q.has('code') && s && s.state === q.get('state')) await 표받기({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: 여기(), code_verifier: s.v });
 }
-async function 그래프(길, o = {}) {
+async function 드롭(주소, 인자, 몸, 또 = true) {
   const t = await 꺼내기('표'); if (!t) throw new Error('로그인'); const a = t.끝 > Date.now() ? t.a : await 표받기({ grant_type: 'refresh_token', refresh_token: t.r });
-  const r = await fetch(설정.그래프 + 길, { cache: 'no-store', ...o, headers: { ...o.headers, Authorization: 'Bearer ' + a } }); if (r.status === 401) { await 넣기('표', null); throw new Error('로그인'); } return r;
+  const 글 = JSON.stringify(인자).replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt().toString(16).padStart(4, '0')), H = { Authorization: 'Bearer ' + a }; // 머리글에는 한글을 못 넣음
+  const 내용 = 주소.startsWith('content'); if (내용) H['Dropbox-API-Arg'] = 글; if (몸 !== undefined || !내용) H['Content-Type'] = 내용 ? 'application/octet-stream' : 'application/json';
+  const r = await fetch('https://' + 주소, { method: 'POST', cache: 'no-store', headers: H, body: 내용 ? 몸 : 글 });
+  if (r.status === 401 && 또) { await 넣기('표', { ...t, 끝: 0 }); return 드롭(주소, 인자, 몸, false); } if (r.status === 401) { await 넣기('표', null); throw new Error('로그인'); } return r;
 }
+// 잠그기: AES-GCM. 암호는 저장하지 않고, 꺼내 볼 수 없는 열쇠만 폰에 남김
+const 푼 = s => Uint8Array.from(atob(s), c => c.charCodeAt()), 묶 = u => btoa(Array.from(new Uint8Array(u), c => String.fromCharCode(c)).join(''));
+async function 열쇠만들기(암호, e) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(암호.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return { salt: e.salt, n: e.n, k: await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: 푼(e.salt), iterations: e.n }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']) };
+}
+async function 풀기(글) {
+  const e = JSON.parse(글), z = await 꺼내기('열쇠'); if (e.v !== 1 || !e.ct) throw new Error('잠기지 않은 자료'); if (!z || z.salt !== e.salt || z.n !== e.n) { await 넣기('잠긴것', { salt: e.salt, n: e.n, iv: e.iv, ct: e.ct }); throw new Error('암호'); }
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct))); } catch { await 넣기('잠긴것', e); throw new Error('암호'); }
+}
+async function 잠그기(o) { const z = await 꺼내기('열쇠'); if (!z) throw new Error('암호'); const iv = crypto.getRandomValues(new Uint8Array(12)); return JSON.stringify({ v: 1, n: z.n, salt: z.salt, iv: 묶(iv), ct: 묶(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, z.k, new TextEncoder().encode(JSON.stringify(o)))) }); }
+const 암호칸 = () => '<label for="암호" style="display:block;margin:10px 0 6px;font-weight:700">자료 암호 (처음 한 번)</label><input id="암호" type="password" autocomplete="current-password" style="width:100%;font-size:17px;padding:12px;margin-bottom:10px"><button class="go" data-a="unlock">열기</button>' + (S.암호틀림 ? '<p role="status">암호가 맞지 않아요. 다시 적어 주세요.</p>' : '');
+// 연결 시험: 가짜 학생 3명, 암호도 시험용(비밀 아님). 노트북이 없어도 폰 ↔ Dropbox를 볼 수 있게 폰이 첫 자료를 만들어 올림
+async function 가짜올리기() {
+  const e = { salt: 묶(crypto.getRandomValues(new Uint8Array(16))), n: 310000 }, z = await 열쇠만들기('연습암호1227', e), iv = crypto.getRandomValues(new Uint8Array(12)), t = new Date(Date.now() + 9 * 36e5).toISOString();
+  const o = { 종류: '폰상담', 판: 1, 만든때: t.slice(0, 19).replace('T', ' '), 시험: '가짜', 소식: [], 처리한것: [], 학생: ['김사과', '이포도', '박딸기'].map((이름, i) => ({ id: 'x' + i, 이름, 반: '연습반', 학교: '가상고', 학년: '고1', 점수: String(70 + i), 상태: '', 코드: 'got', 기한: '', 쉼: false, 끝: false, 장: ['가짜 학생입니다.'], 요점: [], 약속: [], 전함: [], 폰기록: null })) };
+  const r = await 드롭('content.dropboxapi.com/2/files/upload', { path: '/폰상담.json', mode: 'add', mute: true }, JSON.stringify({ v: 1, ...e, iv: 묶(iv), ct: 묶(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, z.k, new TextEncoder().encode(JSON.stringify(o)))) })); if (!r.ok) throw new Error('보내기 ' + r.status);
+}
+const 연결시험줄 = () => 시험중 ? `<div class="toast 줄" role="status"><span>연결 시험 중 · 가짜 학생${말 === '암호' ? ' · 암호는 연습암호1227' : 고침.length ? ` · 올라간 기록 ${고침.filter(e => e.보냄).length}/${고침.length}` : ''}</span><button data-a="testoff">끝내기</button></div>` : '';
 let 도는중 = false, 또 = false;
 async function 주고받기() {
   if (!연결 || !navigator.onLine) return; if (도는중) { 또 = true; return; } 도는중 = true; let 바뀜 = false; const 전말 = 말;
   try {
     const 새 = 고침.filter(e => !e.보냄);
-    if (새.length) {
+    if (새.length && await 꺼내기('열쇠')) { // 열쇠가 아직 없으면 먼저 받아서 암호를 묻고, 보내기는 그다음
       const 이름 = 핵심.파일이름(); 새.forEach(e => e.파일 ||= 이름); await 넣기('고침', 고침);
       for (const n of new Set(새.map(e => e.파일))) {
-        const m = 새.filter(e => e.파일 === n).map(e => [e, e.고침id]), r = await 그래프(`:/${encodeURIComponent('보낸함')}/${n}:/content`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ 고침들: m.map(a => a[0]) }) });
+        const m = 새.filter(e => e.파일 === n).map(e => [e, e.고침id]), r = await 드롭('content.dropboxapi.com/2/files/upload', { path: '/보낸함/' + n, mode: 'overwrite', mute: true }, await 잠그기({ 고침들: m.map(a => a[0]) }));
         if (!r.ok) throw new Error('보내기 ' + r.status); m.forEach(([e, id]) => { if (e.고침id === id) e.보냄 = Date.now(); }); // 보내는 사이 다시 고쳤으면 다음에 또 보냄
       }
       await 넣기('고침', 고침);
     }
-    const r = await 그래프(`:/${encodeURIComponent('폰상담.json')}`);
-    if (r.ok) { const j = await r.json(); if (j.eTag !== 꼬리표 || !P) { const d = await fetch(j['@microsoft.graph.downloadUrl'], { cache: 'no-store' }); if (!d.ok) throw new Error('받기 ' + d.status); await 받아들임(await d.text()); 꼬리표 = j.eTag; 바뀜 = true; } }
-    else if (r.status !== 404) throw new Error('받기 ' + r.status); 말 = ''; 맞춤 = Date.now();
-  } catch (e) { 말 = e.message === '로그인' ? '로그인' : '못 주고받음 · 기록은 폰에 있음'; }
+    const r = await 드롭('api.dropboxapi.com/2/files/get_metadata', { path: '/폰상담.json' });
+    if (r.ok) { const j = await r.json(); if (j.rev !== 꼬리표 || !P) { const d = await 드롭('content.dropboxapi.com/2/files/download', { path: '/폰상담.json' }); if (!d.ok) throw new Error('받기 ' + d.status); await 받아들임(await 풀기(await d.text())); 꼬리표 = j.rev; 바뀜 = true; } }
+    else if (r.status !== 409) throw new Error('받기 ' + r.status); else if (시험중 && !P) { await 가짜올리기(); 또 = true; }
+    말 = ''; 맞춤 = Date.now();
+  } catch (e) { 말 = ['로그인', '암호'].includes(e.message) ? e.message : '못 주고받음 · 기록은 폰에 있음'; }
   finally { 도는중 = false; 살짝(바뀜 || 말 !== 전말); if (또) { 또 = false; 주고받기(); } }
 }
 // ── 새 판: 뒤에서 다 받아진 뒤에만 목록 화면에 한 줄. 누를 때만 바뀌고, 통화 화면·이름 치는 중에는 안 띄움
@@ -143,19 +167,19 @@ function 줄들() {
   return L.map((x, k) => 한줄(x, !q && !S.tab && !k ? ' next' : '')).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 끝낸 상담이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
 const 한줄 = (x, 꼴) => `<button class="row${typeof 꼴 === 'string' ? 꼴 : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : '', 말할것(할일들(x)).length ? `말씀드릴 것 ${말할것(할일들(x)).length}` : ''].filter(Boolean).join(' · '))}</span></button>`;
-const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 ${판} · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p><button data-a="file">자료 새로 불러오기</button><button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}</details>`;
+const 상태칸 = () => `<details><summary>앱 상태</summary><p class="s">판 ${판} · 오프라인 파일 ${esc(상태.파일 ?? '확인 중')} · 아이콘으로 열림 ${상태.서 ? '예' : '아니오'} · 저장 유지 ${상태.남 ? '예' : '아니오'}${상태.오류 ? '<br>' + esc(상태.오류) : ''}</p>${P ? `<p class="s">폰에만 있는 기록 ${고침.filter(e => !처리됨(e)).length}개</p>${시험중 ? '' : '<button data-a="file">자료 새로 불러오기</button>'}<button data-a="wipe">${S.지움 ? '한 번 더 누르면 자료와 기록이 모두 지워짐' : '폰에서 모두 지우기'}</button>` : ''}${설정.clientId && !시험중 && !연결 ? '<button data-a="teston">Dropbox 연결 시험 (가짜 학생)</button>' : ''}</details>`;
 const 찾기칸 = () => `<input class="find 돋" id="q" type="text" enterkeyhint="search" autocorrect="off" value="${esc(S.q)}" placeholder="이름 찾기 (초성도 됨)" aria-label="학생 이름 찾기" autocomplete="off">`;
 const 뒤로 = { home: '메뉴', list: '상담 전화', cls: '우리 반' }, 온데 = () => 뒤로[S.뒤] ? S.뒤 : 'home', 꺾 = '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>';
 // 위 줄: 넘겨 온 화면은 ‹ 이전 화면 이름(내리면 작은 제목이 따라옴), 아래에서 올라온 창은 손잡이 + 닫기
 const 바 = (a, 글, 제목 = '') => 시트(S.v) ? `<div class="바 창"><i></i><button class="back" data-a="${a}">${a === 'again2' ? 글 : '닫기'}</button></div>` : `<div class="바"><button class="back" data-a="${a}">${꺾}${글}</button><b data-t="${제목}"></b></div>`;
 const 화면 = {
   home() {
-    if (!P) return `<div id="새판">${새판줄()}</div><h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${연결 ? '<button class="go" data-a="login">OneDrive 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
-    return `<div id="새판">${새판줄()}</div><h1 class="오늘">${(d => `<b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일`)(new Date())}</h1><p class="s">노트북 자료 ${esc(P.만든때.slice(5, 16))}<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">OneDrive 로그인</button>' : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}${찾기칸()}<div id="rows">${줄들()}</div>${상태칸()}`;
+    if (!P) return `${연결시험줄()}<div id="새판">${새판줄()}</div><h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 === '암호' ? 암호칸() : 말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${말 === '암호' ? '' : 연결 ? '<button class="go" data-a="login">Dropbox 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
+    return `${연결시험줄()}<div id="새판">${새판줄()}</div><h1 class="오늘">${(d => `<b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일`)(new Date())}</h1><p class="s">노트북 자료 ${esc(P.만든때.slice(5, 16))}<span id="맞춤">${esc(맞춤글())}</span></p>${말 === '로그인' ? '<button class="sec" style="width:100%;margin-top:10px" data-a="login">Dropbox 로그인</button>' : 말 === '암호' ? 암호칸() : 말 ? `<p class="s" role="status">${esc(말)}</p>` : ''}${찾기칸()}<div id="rows">${줄들()}</div>${상태칸()}`;
   },
   list() {
     const 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖), n = 대상.filter(끝남).length;
-    return `<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<div class="top"><h1>상담 전화</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)}</p>${찾기칸()}<div class="tabs" data-k="${S.tab ? 1 : 0}"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${S.tab === 1}">끝 ${n}</button></div><div id="rows">${줄들()}</div><div style="height:30px"></div>`;
+    return `${연결시험줄()}<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<div class="top"><h1>상담 전화</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)}</p>${찾기칸()}<div class="tabs" data-k="${S.tab ? 1 : 0}"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${S.tab === 1}">끝 ${n}</button></div><div id="rows">${줄들()}</div><div style="height:30px"></div>`;
   },
   exam() { return `${바('home', '메뉴', '시험 일정')}<h1>시험 일정</h1><p class="s">앞으로 있을 학교 시험</p>${시험줄()}<div style="height:30px"></div>`; },
   cls() { return `${바('home', '메뉴', '우리 반')}<h1>우리 반</h1><p class="s">이름을 누르면 점수·숙제·지난 통화가 나옵니다</p>${반줄() || '<p class="s" style="padding:26px 0">학생이 없습니다.</p>'}<div style="height:30px"></div>`; },
@@ -274,7 +298,9 @@ const 할 = {
   told: async v => { const x = 학(S.i), n = 소식(x).find(n => n.id === v); if (!n) return 그림(); const 값 = !전했나(x, n); 고침.push({ 고침id: crypto.randomUUID(), 종류: '전함', id: x.id, 소식: v, 값, 시각: Date.now() }); await 넣기('고침', 고침); 주고받기(); const b = [...app.querySelectorAll('.chk')].find(b => b.dataset.v === v); b.setAttribute('aria-pressed', 값); app.querySelector('.news b').textContent = 남은소식(x) ? 남은소식(x) + '개 남음' : '모두 전함'; },
   fresh: () => location.reload(),
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
-  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표', '전함']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'home', 지움: 0 }); }
+  teston: () => { localStorage.setItem('연결시험', '1'); location.reload(); }, testoff: () => { localStorage.removeItem('연결시험'); location.reload(); },
+  unlock: async () => { const e = await 꺼내기('잠긴것'), z = await 열쇠만들기(document.getElementById('암호').value, e); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct)); } catch { S.암호틀림 = 1; return 그림(); } S.암호틀림 = 0; await 넣기('열쇠', z); await 넣기('잠긴것', null); 말 = ''; await 주고받기(); 그림(); },
+  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } for (const k of ['자료', '고침', '표', '전함', '열쇠', '잠긴것']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'home', 지움: 0 }); }
 };
 function 켬그림() { app.querySelectorAll('.chk').forEach((b, i) => { b.dataset.on = S.후보[i].켬 ? 1 : 0; b.setAttribute('aria-checked', S.후보[i].켬); }); app.querySelector('[data-a=keep]').textContent = 넣을글(); }
 function 일알림(h, v, 옛) { const 갈 = S.일온곳 === 'stu' ? 'stu' : S.일온곳 || 'home'; 가({ v: 갈, toast: h.x.id }); S.일말 = `${h.x.이름} · ${{ 함: '확인함 — 다음 통화 때 보임', 전함: '말씀드림', 뺌: '할 일에서 뺌', 할: '아직 안 함' }[v]}`; S.일되 = { id: h.x.id, 번호: h.번호, 글: h.글, 옛 }; 그림(); }
