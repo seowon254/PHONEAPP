@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 23, 내칸 = 'phone-v' + 판;
+const 판 = 24, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -116,12 +116,12 @@ function 보낼글(i, 종) {
   return `${인사}\n${이} 학생 상담으로 시간 내주셔서 감사합니다.${약.length ? '\n말씀드린 내용은 이렇게 챙기겠습니다.\n' + 약.join('\n') : ''}\n궁금한 점 있으시면 편하게 연락 주세요.`;
 }
 const 문자열기 = (번, 글) => { location.href = `sms:${번.replace(/[^\d+]/g, '')}${/android/i.test(navigator.userAgent) ? '?' : '&'}body=${encodeURIComponent(글)}`; };
-// 카톡: 글을 복사하고 카카오톡을 바로 연다(공유 창은 최근 대화 상대가 먼저 떠서 잘못 보내기 쉬움, 12-28 선생님). 받는 방은 선생님이 고름
-async function 카톡열기(글) { await navigator.clipboard.writeText(글); location.href = 'kakaotalk://launch'; }
+// 카톡: 글이 채워진 채 넘기는 길은 공유 창뿐(카카오톡 주소로 열면 앱만 켜지고 글이 안 들어감, 12-28 00:41 선생님). 닫으면 false
+async function 공유(글) { if (navigator.share) { try { await navigator.share({ text: 글 }); return true; } catch (e) { if (e.name === 'AbortError') return false; } } await navigator.clipboard.writeText(글); return '복사'; }
 // 단체: 같은 글을 고른 반 학부모께 한 명씩. 번호 여럿을 한 문자에 넣으면 단체방으로 묶여 서로 번호가 보일 수 있어 하지 않음
 let 단 = { 글: '', 반: [], 뺀: [], 간: [] };
 const 단생 = () => [...new Map(반들().filter(b => 단.반.includes(b.이름)).flatMap(b => b.학생).map(x => [x.id, x])).values()], 단받 = () => 단생().filter(x => !단.뺀.includes(x.id)), 단남 = () => 단받().filter(x => !단.간.includes(x.id)), 이름 = i => (학(i) || 반들().flatMap(b => b.학생).find(x => x.id === i) || S.보결).이름;
-const 단단추 = () => { const n = 단남().length, 글 = 단.글.trim(); return `<button class="go" data-a="grpgo"${n && 글 ? '' : ' disabled'}>${n ? `한 명씩 보내기 ${n}명` : 단받().length ? '모두 보냈어요' : '반을 고르세요'}</button><button class="sec" style="width:100%;margin-top:10px" data-a="grpk"${글 && !글.includes('○○') ? '' : ' disabled'}>카톡 단체방에 붙여 넣기</button>`; };
+const 단단추 = () => { const n = 단남().length, 글 = 단.글.trim(), 막 = 글 ? '' : ' disabled'; return S.단문 ? `<button class="go" data-a="grpgo"${n && 글 ? '' : ' disabled'}>${n ? `문자로 한 명씩 ${n}명` : 단받().length ? '모두 보냈어요' : '반을 고르세요'}</button>` : `<button class="go" data-a="grpk"${막}>카톡으로 보내기</button><button class="sec" style="width:100%;margin-top:10px" data-a="grpm"${막}>문자로 한 명씩</button>`; };
 const 보낼차례 = () => 남은전화().filter(x => !보낸[보열(x.id, '전')]);
 const 보냄글 = i => Object.keys(보종).filter(k => k !== '결' && 보낸[보열(i, k)]).map(k => `${보종[k]} 글 보냄 ${글날(때(보낸[보열(i, k)])).replace(/\(.*/, '')}`).join(' · ');
 // ── 반 일: 숙제 검사 ○△✕ · 밀린 번호 · 결석 확인. 노트북이 처리한 것은 노트북 자료(P.숙제·P.결석)를 따른다
@@ -150,7 +150,6 @@ const 그림들 = {
   hwc: '<path d="M5 3h11a2 2 0 0 1 2 2v7a6 6 0 0 0-6 9H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path class="판" d="M6 6.5h9v1.8H6zM6 10.5h6v1.8H6z"/><circle class="노" cx="17.5" cy="17.5" r="4"/>',
   abs: '<circle cx="10" cy="7.5" r="4.5"/><path d="M2 21c0-4.5 3.5-7 8-7 1.3 0 2.5.2 3.5.6V21z"/><rect class="노" x="15" y="16" width="7" height="3.6" rx="1"/>',
   exam: '<path d="M5 4h14a2 2 0 0 1 2 2v2.5H3V6a2 2 0 0 1 2-2zM3 10.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><rect class="노" x="13" y="13" width="5.5" height="5.5" rx="1"/>',
-  grp: '<path d="M4 3h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4.5 4V14H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><circle class="노" cx="17.5" cy="17" r="4.5"/>',
   cls: '<circle cx="5" cy="9" r="3"/><circle cx="19" cy="9" r="3"/><path d="M0 20c0-4 2-6.5 5-6.5.9 0 1.7.2 2.4.6C6 15.5 5.3 17.5 5.3 20zM24 20c0-4-2-6.5-5-6.5-.9 0-1.7.2-2.4.6 1.4 1.4 2.1 3.4 2.1 5.9z"/><circle class="노" cx="12" cy="7" r="3.7"/><path class="노" d="M6.8 20c0-5 2-7.8 5.2-7.8s5.2 2.8 5.2 7.8z"/>'
 }, 그림표 = a => `<svg viewBox="0 0 24 24" aria-hidden="true">${그림들[a]}</svg>`;
 // 노란 칸은 하나만 = 지금 할 것. 다음 전화 → 결석 확인 순서(통화에서 약속한 일은 매번 띄우지 않음, 12-27 22:33 선생님), 없으면 조용한 한 줄
@@ -163,7 +162,7 @@ function 지금칸(전화, 결) {
 function 메뉴() {
   const 전화 = 남은전화(), 일 = 할것(모든할일()), 말 = 말할것(모든할일()).length, 결 = 결석들().length, 시 = 시험들(), 숙 = 오늘숙제();
   const 칸 = (a, 이름, n, 글) => `<button data-a="${a}">${그림표(a)}<b>${이름}</b>${n ? `<i>${esc(n)}</i>` : ''}<small>${esc(글)}</small></button>`;
-  return `${지금칸(전화, 결)}<nav class="타">${칸('list', '상담 전화', 전화.length, 전화.length ? '전화할 학생과 할 말' : '전화는 다 했어요')}${칸('todo', '할 일', 0, [일.length && `남은 것 ${일.length}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(' · ') || '남은 것 없음')}${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 시.length ? 디(시[0].날짜) : '', 시.length ? `${시[0].학교} ${시[0].학년}` : '잡힌 시험 없음')}${설정.단체 ? 칸('grp', '단체 보내기', 0, 단.글.trim() && 단남().length ? `보내던 글 · ${단남().length}명 남음` : '반 학부모께 같은 글') : ''}${칸('cls', '우리 반', 0, '점수, 숙제, 지난 통화')}</nav>`;
+  return `${지금칸(전화, 결)}<nav class="타">${칸('list', '상담 전화', 전화.length, 전화.length ? '전화할 학생과 할 말' : '전화는 다 했어요')}${칸('todo', '할 일', 0, [일.length && `남은 것 ${일.length}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(' · ') || '남은 것 없음')}${칸('hwc', '숙제 검사', 0, 숙 ? `오늘 ${숙}명 했어요` : '반별로 ○ △ ✕')}${칸('abs', '결석 확인', 결, 결 ? '시험을 안 본 학생' : '확인할 학생 없음')}${칸('exam', '시험 일정', 시.length ? 디(시[0].날짜) : '', 시.length ? `${시[0].학교} ${시[0].학년}` : '잡힌 시험 없음')}${칸('cls', '우리 반', 0, '점수, 숙제, 지난 통화')}</nav>`;
 }
 const 숙줄 = x => { const h = 숙제(x.id), v = 표시(x.id), 전 = h.기록.find(r => r.반 === S.반 && r.날 < S.날); return `<div class="숙"><button data-a="hwi" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><small>${h.밀림.length ? `<strong>밀린 ${h.밀림.length}</strong>` : '밀린 것 적기'}${전 ? ` · ${글날(때(전.날)).replace(/\(.*/, '')} ${esc(전.값)}` : ''}</small></button><div role="group" aria-label="${esc(x.이름)} 숙제">${Object.keys(값말).map(k => `<button data-a="hwm" data-v="${esc(x.id + '|' + k)}" aria-pressed="${v === k}" aria-label="${값말[k]}" class="${k === '결석' ? '결' : k === '○' ? '동' : '노'}">${k}</button>`).join('')}</div></div>`; };
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
@@ -202,7 +201,7 @@ const 화면 = {
     return `${연결시험줄()}<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<div class="top"><h1>상담 전화</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)}</p>${찾기칸()}<div class="tabs" data-k="${S.tab || 0}"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">전화 남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${S.tab === 1}">통화함 ${n}</button></div>${설정.보내기 && !S.tab && 보낼차례().length ? `<button class="news" style="margin:10px 0 0" data-a="sendall">상담 전 글, 한 명씩 보내기 <b>${보낼차례().length}명</b> ›</button>` : ''}<div id="rows">${줄들()}</div><div style="height:30px"></div>`;
   },
   exam() { return `${바('home', '메뉴', '시험 일정')}<h1>시험 일정</h1><p class="s">앞으로 있을 학교 시험</p>${시험줄()}<div style="height:30px"></div>`; },
-  cls() { return `${바('home', '메뉴', '우리 반')}<h1>우리 반</h1><p class="s">이름을 누르면 점수·숙제·지난 통화가 나옵니다</p>${반줄() || '<p class="s" style="padding:26px 0">학생이 없습니다.</p>'}<div style="height:30px"></div>`; },
+  cls() { return `${바('home', '메뉴', '우리 반')}<h1>우리 반</h1><p class="s">이름을 누르면 점수·숙제·지난 통화가 나옵니다</p>${설정.단체 ? `<button class="news" style="margin-top:10px" data-a="grp">안내 · 링크 단체로 보내기 <b>${단.간.length && 단.글.trim() && 단남().length ? `${단남().length}명 남음` : ''}</b> ›</button>` : ''}${반줄() || '<p class="s" style="padding:26px 0">학생이 없습니다.</p>'}<div style="height:30px"></div>`; },
   abs() { const L = 결석들(); return `${바('home', '메뉴', '결석 확인')}<h1>결석 확인</h1><p class="s">지난 시험 기록이 없는 학생입니다. 안 왔으면 결석, 나중에 봤으면 보충 봄.</p>${L.length ? `<section class="할">${L.map(결석줄).join('')}</section>` : '<p class="s" style="padding:26px 0">확인할 학생이 없습니다.</p>'}<div style="height:30px"></div>`; },
   stu() {
     const x = 학(S.i), e = 결과(x.id), 묶 = (t, a, c = '') => a.length ? `<dt>${t}</dt>${a.map(y => `<dd class="${c}">${esc(y)}</dd>`).join('')}` : '';
@@ -218,7 +217,7 @@ const 화면 = {
   end() { return `${바('stu', '')}<h1>어떻게 됐나요?</h1><p class="s">누르면 바로 저장됩니다</p><div class="pick"><button data-a="r" data-v="상담함">상담함<span>통화함으로 옮김</span></button><button data-a="r" data-v="안 받음">안 받음<span>목록 아래로</span></button></div><h2 style="font-size:16px;margin-top:24px">다시 걸기</h2><div class="chips">${[1, 2, 3, 7].map(n => `<button data-a="again" data-v="${키(날(n))}">${n === 1 ? '내일 ' : ''}${글날(날(n))}</button>`).join('')}</div>`; },
   prom() { const 뒤 = S.넣기; return `${뒤 ? `${바('stu', '')}<h1>통화 기록·할 일 넣기</h1>` : `${바('skip', '')}<h1>${esc(학(S.i).이름)} · 저장됨</h1>`}<p class="s">약속한 것을 한 줄씩 적거나, 에이닷 통화 요약을 통째로 붙여 넣으세요. [할 일]에 들어가고, 다음 통화 때도 보입니다.</p><label class="기한줄"><span>통화한 날</span><input id="통화한날" type="date" value="${esc(S.통화 || 키(new Date()))}" max="${키(new Date())}"></label><textarea id="약속" placeholder="예: 목요일까지 보충 시간 문자" aria-label="약속한 것 또는 통화 요약">${esc(S.글 || '')}</textarea><div class="foot"><button class="go" data-a="done">완료</button></div>`; },
   picks() { return `${바('again2', '다시 적기')}<h1>할 일로 넣을 것</h1><p class="s">${S.후보.length ? '약속처럼 보이는 줄입니다. 빼거나 더할 것을 누르세요.' : '할 일로 보이는 줄이 없어요. [다시 적기]에서 한 줄로 적어 주세요.'}</p><div>${S.후보.map((h, i) => `<button class="chk" data-a="pick" data-v="${i}" role="checkbox" aria-checked="${h.켬}" data-on="${h.켬 ? 1 : 0}"><i></i><span style="font-size:17px;font-weight:500">${esc(h.글)}${핵심.기한(h.글, S.통화) ? `<small>${글날(때(핵심.기한(h.글, S.통화)))}까지</small>` : ''}</span></button>`).join('')}</div><div class="foot"><button class="go" data-a="keep">${넣을글()}</button></div>`; },
-  grp() { return `${바('home', '메뉴', '단체 보내기')}<div class="top"><h1>단체 보내기</h1>${단.글 || 단.반.length ? '<button class="무름" data-a="grpx">새로 쓰기</button>' : ''}</div><div class="chips">${반들().map(b => `<button data-a="grpb" data-v="${esc(b.이름)}" aria-pressed="${단.반.includes(b.이름)}">${esc(b.이름)}</button>`).join('')}</div>${단생().length ? `<p class="s" style="margin-top:16px">안 보낼 학생은 눌러서 빼기</p><div class="chips">${단생().map(x => `<button data-a="grps" data-v="${esc(x.id)}" aria-pressed="${!단.뺀.includes(x.id)}">${esc(x.이름)}${단.간.includes(x.id) ? ' ✓' : ''}</button>`).join('')}</div>` : ''}<textarea id="단글" aria-label="단체로 보낼 글" style="min-height:180px" placeholder="보낼 글&#10;○○이라고 쓰면 학생 이름으로 바뀌어요">${esc(단.글)}</textarea><div class="chips"><button data-a="grpn">학생 이름 넣기 (○○)</button></div><div class="foot" id="단추">${단단추()}</div>`; },
+  grp() { const 반칸 = S.단문 ? `<div class="chips">${반들().map(b => `<button data-a="grpb" data-v="${esc(b.이름)}" aria-pressed="${단.반.includes(b.이름)}">${esc(b.이름)}</button>`).join('')}</div>${단생().length ? `<p class="s" style="margin-top:16px">안 보낼 학생은 눌러서 빼기</p><div class="chips">${단생().map(x => `<button data-a="grps" data-v="${esc(x.id)}" aria-pressed="${!단.뺀.includes(x.id)}">${esc(x.이름)}${단.간.includes(x.id) ? ' ✓' : ''}</button>`).join('')}</div>` : ''}` : ''; return `${바('cls', '우리 반', '단체로 보내기')}<div class="top"><h1>단체로 보내기</h1>${단.글 || 단.반.length ? '<button class="무름" data-a="grpx">새로 쓰기</button>' : ''}</div><textarea id="단글" aria-label="단체로 보낼 글" style="min-height:180px" placeholder="안내 글과 링크를 붙여 넣으세요">${esc(단.글)}</textarea>${반칸}<div class="foot" id="단추">${단단추()}</div>`; },
   send() { const i = S.보i, 이 = 이름(i), 때보 = 보낸[보열(i, S.보종)]; return `${바('sendx', '')}<h1>${esc(이)} 학부모님께</h1>${S.보종 === '단' ? `<p class="s">단체 글 · 남은 학생 ${단남().length}명</p>` : S.보줄 ? `<p class="s">상담 전 글 · 남은 학생 ${보낼차례().length}명</p>` : `<div class="chips">${Object.entries(보종).filter(([k]) => k !== '결' || S.보결).map(([k, v]) => `<button data-a="sendk" data-v="${k}" aria-pressed="${S.보종 === k}">${v}</button>`).join('')}</div>`}<textarea id="보낼" aria-label="보낼 글" style="min-height:210px">${esc(S.보글)}</textarea><input class="find" id="받는" type="text" inputmode="tel" value="${esc(번호들[i] || '')}" placeholder="번호 (비우면 문자 창에서 이름으로 찾기)" aria-label="받는 분 번호, 이 폰에만 저장" autocomplete="off"><div class="foot"><div class="two"><button class="sec" data-a="kakao">카톡</button><button class="${S.보연 ? 'sec' : 'go'}" data-a="sms">문자</button></div>${S.보연 === 2 ? '<p class="s" role="status" style="text-align:center;padding-top:8px">글을 복사했어요. 카톡에서 붙여 넣으세요.</p>' : ''}${S.보연 ? `<button class="go" style="margin-top:10px" data-a="sent">보냈어요${S.보줄 && (S.보종 === '단' ? 단남() : 보낼차례()).length > 1 ? ' · 다음 학생' : ''}</button>` : 때보 ? `<p class="s" style="text-align:center;padding-top:8px">${글날(때(때보))}에 보냄</p>` : ''}</div>`; },
   todo() { const L = 모든할일(), 묶음 = (t, a) => a.length ? `<h2 style="font-size:16px;margin-top:22px">${t} ${a.length}</h2><div class="묶">${a.map(h => 할줄(h)).join('')}</div>` : '', 할 = 할것(L); return `${바('home', '메뉴', '할 일')}<h1>할 일</h1><p class="s">통화에서 약속한 것 · 왼쪽으로 쓸면 확인함</p>${묶음('기한 지남', 할.filter(늦음))}${묶음('내가 할 일', 할.filter(h => !h.남몫 && !늦음(h)))}${묶음('학생·학부모가 하기로 한 것', 할.filter(h => h.남몫 && !늦음(h)))}${묶음('확인함 · 다음 통화 때 말씀드릴 것', 말할것(L))}${할.length || 말할것(L).length ? '' : '<p class="s" style="padding:26px 0">남은 것이 없습니다.</p>'}<div style="height:30px"></div>`; },
   item() { const h = 찾은일(); return `${바('back', '뒤로')}<p class="s">${esc([h.x.이름, h.x.반, h.때 && 글날(때(h.때)) + ' 통화'].filter(Boolean).join(' · '))}</p><p style="font-size:22px;font-weight:700;line-height:1.45;margin:4px 0 14px">${esc(h.글)}</p><label class="기한줄"><span>기한${늦음(h) ? ` · ${며칠(h.날)}일 지남` : ""}</span><input id="기한" type="date" value="${esc(h.날)}" aria-label="기한 날짜"></label><p class="s">어떻게 됐는지 한 줄 (안 적어도 됨) · 다음 통화 때 이대로 보입니다</p><input class="find" id="결과" type="text" value="${esc(h.결과)}" placeholder="예: 숙제 끝까지 해 옴" aria-label="어떻게 됐는지" autocomplete="off"><div class="chips"><button data-a="goto" data-v="${esc(h.x.id)}">학생 화면</button>${h.상태 !== '할' ? '<button data-a="mark" data-v="할">아직 안 함으로</button>' : ''}<button data-a="mark" data-v="뺌">할 일에서 빼기</button></div><div class="foot two"><button class="sec" data-a="mark" data-v="전함">말씀드림</button><button class="go" data-a="mark" data-v="함">확인함</button></div>`; }
@@ -231,7 +230,7 @@ function 그림() { app.className = S.v === 'stu' ? '한장' : 시트(S.v) ? '�
 let 알림때 = 0; const 알림끝 = () => { S.toast = ''; S.일말 = ''; S.되 = null; clearTimeout(알림때); document.getElementById('알림')?.remove(); };
 // ── 아이폰 앱처럼 움직이기: 깊이 들어가면 오른쪽에서 밀려오고, 나오면 오른쪽으로 빠지고, 창은 아래에서 올라온다.
 // 아래에 깔리는 화면은 닫힌 섀도 안의 그림일 뿐이라(누를 수 없음) 진짜 화면의 id·읽어 주기와 섞이지 않는다
-const 창들 = ['send', 'help', 'end', 'prom', 'picks', 'item', 'hwi'], 층표 = { home: 0, stu: 2, hw: 2 }, 자리 = {}, 휨 = 'cubic-bezier(.32,.72,0,1)';
+const 창들 = ['send', 'help', 'end', 'prom', 'picks', 'item', 'hwi'], 층표 = { home: 0, stu: 2, hw: 2, grp: 2 }, 자리 = {}, 휨 = 'cubic-bezier(.32,.72,0,1)';
 function 시트(v) { return 창들.includes(v); }
 const 층 = v => 시트(v) ? 3 : 층표[v] ?? 1, 조용 = () => matchMedia('(prefers-reduced-motion:reduce)').matches || !app.animate;
 let 깔 = null; const 깔치움 = () => { 깔?.host.remove(); 깔 = null; };
@@ -262,7 +261,7 @@ function 가(o, 바로) {
 const 굴림 = () => { if (!시트(S.v)) app.classList.toggle('굴', scrollY > 44); }; addEventListener('scroll', 굴림, { passive: true });
 // 지금 화면에서 뒤로 가면 어디인지 — 쓸어 뒤로 가기와 창 내리기가 같이 씀. 글을 적던 창은 실수로 닫히지 않게 막음
 function 뒤상태() {
-  if (S.v === 'home') return null; if (S.v === 'stu') return { v: 온데(), q: '' }; if (S.v === 'hw') return { v: 'hwc', toast: '' }; if (S.v === 'hwi') return { v: 'hw', toast: '' };
+  if (S.v === 'home') return null; if (S.v === 'stu') return { v: 온데(), q: '' }; if (S.v === 'hw') return { v: 'hwc', toast: '' }; if (S.v === 'hwi') return { v: 'hw', toast: '' }; if (S.v === 'grp') return { v: 'cls' };
   if (S.v === 'item') return { v: S.일온곳 || 'home' }; if (S.v === 'help' || S.v === 'end') return { v: 'stu' }; if (S.v === 'send') return { v: S.보온 || 'home' }; if (S.v === 'picks') return null;
   if (S.v === 'prom') return document.getElementById('약속')?.value.trim() ? null : S.넣기 ? { v: 'stu' } : { v: 온데(), tab: 0, q: '', toast: S.i };
   return { v: 'home', q: '' };
@@ -323,13 +322,12 @@ const 할 = {
   sendabs: v => { const a = P.결석.find(a => a.번호 === v); 할.sendgo(a.id, '결', 'abs', { 보결: a }); }, sendall: () => { const x = 보낼차례()[0]; x ? 할.sendgo(x.id, '전', 'list', { 보줄: 1 }) : 가({ v: 'list' }); },
   sendk: v => 가({ 보종: v, 보연: 0, 보글: 보낼글(S.보i, v) }), sendx: () => 가({ v: S.보온 || 'home' }),
   담기: () => { S.보글 = document.getElementById('보낼').value; const n = document.getElementById('받는').value.trim(); n ? 번호들[S.보i] = n : delete 번호들[S.보i]; return 넣기('번호', 번호들); },
-  sms: () => { 할.담기(); 문자열기(번호들[S.보i] || '', S.보글); S.보연 = 1; 그림(); }, kakao: async () => { 할.담기(); await 카톡열기(S.보글); S.보연 = 2; 그림(); },
-  grp: () => 가({ v: 'grp', toast: '' }), grpx: async () => { 단 = { 글: '', 반: [], 뺀: [], 간: [] }; await 넣기('단체', 단); 제자리(); },
+  sms: () => { 할.담기(); 문자열기(번호들[S.보i] || '', S.보글); S.보연 = 1; 그림(); }, kakao: async () => { 할.담기(); const r = await 공유(S.보글); if (!r) return; S.보연 = r === '복사' ? 2 : 1; 그림(); },
+  grp: () => 가({ v: 'grp', 단문: 단.간.length && 단남().length ? 1 : 0, toast: '' }), grpm: () => { S.단문 = 1; 제자리(); }, grpx: async () => { S.단문 = 0; 단 = { 글: '', 반: [], 뺀: [], 간: [] }; await 넣기('단체', 단); 제자리(); },
   grpb: async v => { 단.반 = 단.반.includes(v) ? 단.반.filter(b => b !== v) : [...단.반, v]; await 넣기('단체', 단); 제자리(v); }, grps: async v => { 단.뺀 = 단.뺀.includes(v) ? 단.뺀.filter(b => b !== v) : [...단.뺀, v]; await 넣기('단체', 단); 제자리(v); },
-  grpn: () => { const t = document.getElementById('단글'); t.setRangeText('○○', t.selectionStart, t.selectionEnd, 'end'); t.focus(); t.dispatchEvent(new Event('input', { bubbles: true })); },
-  grpk: () => 카톡열기(단.글.trim()), grpgo: () => { const x = 단남()[0]; x ? 가({ v: 'send', 보결: null, 보줄: 1, 보i: x.id, 보종: '단', 보온: 'grp', 보연: 0, 보글: 단.글.trim().replaceAll('○○', x.이름), toast: '' }) : 가({ v: 'grp' }); },
+  grpk: async () => { await 공유(단.글.trim()) === '복사' && 알리기('글을 복사했어요. 카톡에서 붙여 넣으세요.'); }, grpgo: () => { const x = 단남()[0]; x ? 가({ v: 'send', 보결: null, 보줄: 1, 보i: x.id, 보종: '단', 보온: 'grp', 보연: 0, 보글: 단.글.trim(), toast: '' }) : 가({ v: 'grp' }); },
   sent: async () => { if (S.보종 === '단') { 단.간.push(S.보i); await 넣기('단체', 단); return 할.grpgo(); } 보낸[보열(S.보i, S.보종)] = 키(new Date()); await 넣기('보냄', 보낸); S.보줄 && 보낼차례().length ? 할.sendall() : 할.sendx(); },
-  smst: () => 문자열기('', '문자 창 시험입니다. 보내지 말고 닫아 주세요.'), kakaot: () => 카톡열기('카톡 시험입니다.'),
+  smst: () => 문자열기('', '문자 창 시험입니다. 보내지 말고 닫아 주세요.'), kakaot: () => 공유('카톡 시험입니다. 나에게 보내거나 닫아 주세요.'),
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
   teston: () => { localStorage.setItem('연결시험', '1'); location.reload(); }, testoff: () => { localStorage.removeItem('연결시험'); location.reload(); },
   unlock: async () => { const e = await 꺼내기('잠긴것'), z = await 열쇠만들기((w => 시험중 && w === '1227' ? '연습암호1227' : w)(document.getElementById('암호').value.trim()), e); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct)); } catch { S.암호틀림 = 1; return 그림(); } S.암호틀림 = 0; await 넣기('열쇠', z); await 넣기('잠긴것', null); 말 = ''; await 주고받기(); 그림(); },
