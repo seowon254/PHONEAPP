@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 29, 내칸 = 'phone-v' + 판;
+const 판 = 30, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -84,6 +84,7 @@ if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListene
 app.addEventListener('focusout', () => setTimeout(새판알림));
 // 뒤에서 온 자료는 보던 화면을 건드리지 않는다: 이름을 치는 중이면 줄만, 통화 화면이면 그대로
 function 살짝(다시) {
+  if (독있(S.v)) 독맞춤();
   if (S.v !== 'home' && S.v !== 'list') { if (P && S.i && !학(S.i)) 가({ v: 'home', i: '' }); return; }
   if (document.activeElement?.id === 'q') { document.getElementById('rows').innerHTML = 줄들(); return; }
   if (다시) { const y = scrollY, o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; scrollTo(0, y); } else { const t = document.getElementById('맞춤'); if (t) t.textContent = 맞춤글(); }
@@ -178,7 +179,7 @@ function 지금칸(전화) {
 }
 // ── 담임반 두 칸: 이름·요일·비우는 달은 폰에서 고침(반이 바뀌면 [우리 반] → 담임반 칸 고치기). 아래는 처음 값일 뿐
 const 요일들 = '월화수목금토일', 달키 = d => 키(d).slice(0, 7); let 반칸 = null;
-const 첫칸 = () => [{ 학년: '고1', 이름: '1학년', 요일: '', 빈달: '', 반: '' }, { 학년: '고2', 이름: '2학년', 요일: 달키(new Date()) >= '2027-02' ? '수금일' : '', 빈달: '2027-01', 반: '' }], 칸들 = () => 반칸 || 첫칸();
+const 첫칸 = () => [{ 학년: '고1', 이름: '1학년', 요일: 달키(new Date()) >= '2027-01' ? '화목토' : '', 빈달: '', 반: '' }, { 학년: '고2', 이름: '2학년', 요일: 달키(new Date()) >= '2027-02' ? '수금일' : '', 빈달: '2027-01', 반: '' }], 칸들 = () => 반칸 || 첫칸();
 const 많은반 = 학년 => { const m = {}; for (const x of P.학생) if (!x.상담밖 && !x.쉼 && x.반 && String(x.학년).replace(/학년$/, '').endsWith(학년.slice(1))) m[x.반] = (m[x.반] || 0) + 1; return Object.keys(m).sort((p, q) => m[q] - m[p])[0] || ''; };
 const 이은반 = c => 반들().find(b => b.이름 === (c.반 || 많은반(c.학년))), 오늘반 = c => c.요일.includes('일월화수목금토'[new Date().getDay()]), 빈칸 = c => c.빈달 === 달키(new Date());
 function 반한칸(c, i) {
@@ -189,7 +190,7 @@ function 반한칸(c, i) {
 // 맨 아래 줄: 숫자 = 그 화면에 있는 줄 수(D-103)
 function 메뉴() {
   const 전화 = 남은전화().length, L = 모든할일(), 일 = 할것(L).length, 말 = 말할것(L).length, 결 = 결석들().length, 시 = 시험들()[0], 숙 = 오늘숙제();
-  const 칸 = (a, 이름, 배, 읽) => `<button data-a="${a}" aria-label="${esc(읽)}">${그림표(a)}${이름}${배 ? `<u>${esc(배)}</u>` : ''}</button>`;
+  const 칸 = (a, 이름, 배, 읽) => `<button data-a="${a}"${a === S.v ? ' aria-current="page"' : ''} aria-label="${esc(읽)}">${그림표(a)}${이름}${배 ? `<u>${esc(배)}</u>` : ''}</button>`;
   return `<nav class="타">${칸('list', '전화', 전화, `상담 전화, 남은 것 ${전화}`)}${칸('todo', '할 일', 일 + 말, ['할 일', 일 && `남은 것 ${일}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(', '))}${칸('hwc', '숙제', 0, `숙제 검사, 오늘 ${숙}명`)}${칸('abs', '결석', 결, `결석 확인 ${결}명`)}${칸('exam', '시험', 시 && 며칠(시.날짜) >= -14 ? 디(시.날짜) : '', `시험 일정${시 ? ', ' + 시.학교 + ' ' + 디(시.날짜) : ''}`)}${칸('cls', '우리 반', 0, '우리 반')}</nav>`;
 }
 // ○△✕는 글자마다 크기 · 높이가 달라 그림으로 그림
@@ -230,7 +231,7 @@ const 화면 = {
   home() {
     if (!P) return `${연결시험줄()}<div id="새판">${새판줄()}</div><h1>상담</h1><p style="margin:10px 0 22px">노트북에서 만든 상담 자료를 한 번 불러오면, 그다음부터는 인터넷 없이도 열립니다.</p>${말 === '암호' ? 암호칸() : 말 ? `<p role="status" style="margin-bottom:14px;font-weight:700">${esc(말)}</p>` : ''}${말 === '암호' ? '' : 연결 ? '<button class="go" data-a="login">Dropbox 로그인</button>' : '<button class="go" data-a="file">상담 자료 불러오기</button><p class="s" style="margin-top:12px">파일 이름: 폰상담.json</p>'}<div style="margin-top:auto"></div>${상태칸()}`;
     const 할말 = 말 === '로그인' ? '<button class="sec" style="width:100%" data-a="login">Dropbox 로그인</button>' : 말 === '암호' ? 암호칸() : 말 ? `<p role="status">${esc(말)}</p>` : '', 전화 = 남은전화(), d = new Date();
-    return `<div class="첫판"><div class="머"><button class="날" data-a="info" aria-label="앱 상태"><b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일<small id="맞춤">${esc(맞춤글())}</small></button><button data-a="find" aria-label="이름 찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button></div>${지금칸(전화)}<div class="알">${연결시험줄()}<div id="새판">${새판줄()}</div>${할말}</div><div class="둘">${칸들().map(반한칸).join('')}</div>${메뉴()}</div>`;
+    return `<div class="첫판"><div class="머"><button class="날" data-a="info" aria-label="앱 상태"><b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일<small id="맞춤">${esc(맞춤글())}</small></button><button data-a="find" aria-label="이름 찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button></div>${지금칸(전화)}<div class="알">${연결시험줄()}<div id="새판">${새판줄()}</div>${할말}</div><div class="둘">${칸들().map(반한칸).join('')}</div></div>`;
   },
   list() {
     const 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖), n = 대상.filter(끝남).length;
@@ -272,13 +273,19 @@ const 덱 = () => app.querySelector('.deck'), 막대 = () => app.querySelectorAl
 // 시계 줄 색: 아이폰은 판마다 theme-color 또는 바탕색을 보므로 둘 다 맞춤(바탕색은 body.노랑). 있던 줄의 값만 바꾸면 안 읽는 판이 있어 새로 끼움
 const 위색 = 노 => { const 색 = 노 ? '#FFC72C' : matchMedia('(prefers-color-scheme:dark)').matches ? '#0E0E0E' : '#F6F6F4', L = document.querySelectorAll('meta[name=theme-color]'); if (L.length === 1 && L[0].content === 색) return; L.forEach(m => m.remove()); document.head.append(Object.assign(document.createElement('meta'), { name: 'theme-color', content: 색 })); document.documentElement.classList.toggle('노랑', 노); };
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => 위색(document.body.classList.contains('노랑')));
+// 맨 아래 메뉴는 화면 밖에 따로 두어 화면이 넘어가도 제자리(12-29 22:04 선생님). 통화 · 반 숙제 검사 · 이름 찾기 · 단체 글에서는 자리를 비켜 줌
+const 독 = Object.assign(document.createElement('div'), { id: '독', hidden: true }), 독있 = v => ['home', 'list', 'todo', 'hwc', 'abs', 'exam', 'cls'].includes(v); document.body.append(독); let 독때 = 0;
+function 독맞춤(늦게) {
+  clearTimeout(독때); 독.inert = 시트(S.v); if (!P) { 독.hidden = true; return; } if (시트(S.v)) return;
+  if (독있(S.v)) { 독.innerHTML = 메뉴(); 독.hidden = false; } else if (늦게 && !독.hidden && !조용()) 독때 = setTimeout(() => { 독.hidden = true; }, 440); else 독.hidden = true;
+}
 let 굴자리 = 0; const 굴칸 = () => app.querySelector('.굴칸');
-function 그림() { 굴자리 = 굴칸()?.scrollTop ?? 굴자리; app.className = 시트(S.v) ? '시트' + (['end', 'help', 'slot', 'info'].includes(S.v) ? ' 낮' : '') : 꼴(S.v); if (!시트(S.v)) { const 노 = app.classList.contains('노'); document.body.classList.toggle('노랑', 노); 위색(노); } document.body.classList.toggle('창뜸', 시트(S.v)); app.innerHTML = 알림줄() + 화면[S.v](); { const g = 굴칸(); if (g) g.scrollTop = 굴자리; } const d = 덱(); if (d) { d.scrollLeft = S.k * d.clientWidth; 막대(); d.addEventListener('scroll', () => { const n = Math.round(d.scrollLeft / d.clientWidth); if (n !== S.k) { S.k = n; 막대(); } }, { passive: true }); } }
+function 그림() { 굴자리 = 굴칸()?.scrollTop ?? 굴자리; app.className = 시트(S.v) ? '시트' + (['end', 'help', 'slot', 'info'].includes(S.v) ? ' 낮' : '') : 꼴(S.v); if (!시트(S.v)) { const 노 = app.classList.contains('노'); document.body.classList.toggle('노랑', 노); 위색(노); } document.body.classList.toggle('창뜸', 시트(S.v)); app.innerHTML = 알림줄() + 화면[S.v](); 독맞춤(true); { const g = 굴칸(); if (g) g.scrollTop = 굴자리; } const d = 덱(); if (d) { d.scrollLeft = S.k * d.clientWidth; 막대(); d.addEventListener('scroll', () => { const n = Math.round(d.scrollLeft / d.clientWidth); if (n !== S.k) { S.k = n; 막대(); } }, { passive: true }); } }
 // 저장 알림은 8초 뒤 저절로 사라진다(목록 위에 떠 있어서 사라져도 줄이 밀리지 않음). 기록은 그대로, 그 뒤 되돌리기는 학생 화면에서
 let 알림때 = 0; const 알림끝 = () => { S.toast = ''; S.일말 = ''; S.되 = null; clearTimeout(알림때); document.getElementById('알림')?.remove(); };
 // ── 아이폰 앱처럼 움직이기: 깊이 들어가면 오른쪽에서 밀려오고, 나오면 오른쪽으로 빠지고, 창은 아래에서 올라온다.
 // 아래에 깔리는 화면은 닫힌 섀도 안의 그림일 뿐이라(누를 수 없음) 진짜 화면의 id·읽어 주기와 섞이지 않는다
-const 창들 = ['info', 'slot', 'num', 'send', 'help', 'end', 'prom', 'picks', 'item', 'hwi'], 층표 = { home: 0, stu: 2, hw: 2, grp: 2 }, 꼴표 = { stu: '한장 노', home: '첫 노', hw: '한칸', todo: '한칸' }, 꼴 = v => v === 'home' && !P ? '' : 꼴표[v] || '', 자리 = {}, 휨 = 'cubic-bezier(.32,.72,0,1)';
+const 창들 = ['info', 'slot', 'num', 'send', 'help', 'end', 'prom', 'picks', 'item', 'hwi'], 층표 = { home: 0, stu: 2, hw: 2, grp: 2 }, 꼴표 = { stu: '한장 노', home: '첫 노', hw: '한칸', todo: '한칸' }, 꼴 = v => (v === 'home' && !P ? '' : 꼴표[v] || '') + (P && 독있(v) ? ' 독자리' : ''), 자리 = {}, 휨 = 'cubic-bezier(.32,.72,0,1)';
 function 시트(v) { return 창들.includes(v); }
 const 층 = v => 시트(v) ? 3 : 층표[v] ?? 1, 조용 = () => matchMedia('(prefers-reduced-motion:reduce)').matches || !app.animate;
 let 깔 = null; const 깔치움 = () => { 깔?.host.remove(); 깔 = null; };
@@ -327,7 +334,7 @@ document.addEventListener('touchmove', e => {
   if (!손.켬) {
     const 됨 = 손.꼴 === '뒤' ? dx > 6 && dx > Math.abs(dy) : dy > 6 && dy > Math.abs(dx); if (!됨) { if (Math.abs(dx) + Math.abs(dy) > 14) 손 = null; return; }
     손.켬 = true; 줄끌 = null; 손.갈 = 뒤상태(); document.activeElement?.blur?.(); app.getAnimations().forEach(a => a.finish()); app.classList.add('위로');
-    if (손.꼴 === '뒤') { const 옛 = { ...S }; Object.assign(S, 손.갈); let h = ''; try { h = 화면[S.v](); } finally { for (const k in S) delete S[k]; Object.assign(S, 옛); } 손.밑 = 본뜨기(h, 꼴(손.갈.v), 자리[손.갈.v] || 0); 손.y = scrollY; app.classList.add('든'); }
+    if (손.꼴 === '뒤') { const 옛 = { ...S }; Object.assign(S, 손.갈); let h = ''; try { h = 화면[S.v](); } finally { for (const k in S) delete S[k]; Object.assign(S, 옛); } 손.밑 = 본뜨기(h, 꼴(손.갈.v), 자리[손.갈.v] || 0); 손.y = scrollY; app.classList.add('든'); if (손.갈 && 독있(손.갈.v)) { clearTimeout(독때); 독.hidden = false; } }
   }
   if (e.cancelable) e.preventDefault(); 손.끝x = 손.마 ?? 0; 손.마 = 손.꼴 === '뒤' ? t.clientX : t.clientY; const 전때 = 손.이때 ?? 손.때; 손.속 = (손.마 - (손.끝x || 손.마)) / Math.max(1, e.timeStamp - 전때); 손.이때 = e.timeStamp;
   if (손.꼴 === '뒤') { 손.d = Math.max(0, dx); app.style.transform = `translateX(${손.d}px)`; 손.밑.host.style.transform = `translateX(${-28 * (1 - 손.d / innerWidth)}%)`; }
@@ -337,7 +344,7 @@ async function 손뗌(취소) {
   const h = 손; if (!h) return; 손 = null; if (h.꼴 === '당김') { if (!취소 && h.d > 90) { 본때 = 0; await Promise.all([새판보기(), 주고받기()]); 말 ? 제자리() : (t => t && (t.textContent = 새판 ? 맞춤글() : '방금 확인함'))(document.getElementById('맞춤')); } else if (h.d > 40) { const t = document.getElementById('맞춤'); if (t) t.textContent = 맞춤글(); } return; }
   if (!h.켬) return; 쓸림 = Date.now(); const 뒤 = h.꼴 === '뒤', 길이 = 뒤 ? innerWidth : app.offsetHeight, 감 = !취소 && h.갈 && (h.d > 길이 * (뒤 ? .38 : .22) || h.d > 24 && (h.속 > .45 || h.속 > 0 && h.d / (h.이때 - h.때) > .35)), 축 = 뒤 ? 'X' : 'Y', ms = 조용() ? 1 : 감 ? Math.max(140, 300 * (1 - h.d / 길이)) : 260;
   const L = [움직(app, [{ transform: `translate${축}(${h.d}px)` }, { transform: 감 ? `translate${축}(100%)` : 'none' }], ms)]; if (h.밑) L.push(움직(h.밑.host, [{ transform: h.밑.host.style.transform }, { transform: 감 ? 'none' : 'translateX(-28%)' }], ms));
-  const 끝 = () => { app.style.transform = ''; app.classList.remove('위로', '든'); if (깔) 깔.m.style.transform = 깔.m.style.filter = ''; h.밑?.host.remove(); };
+  const 끝 = () => { app.style.transform = ''; app.classList.remove('위로', '든'); if (깔) 깔.m.style.transform = 깔.m.style.filter = ''; h.밑?.host.remove(); 독맞춤(); };
   if (감) { app.style.transform = `translate${축}(100%)`; await Promise.all(L); 끝(); 가(h.갈, true); } else { app.style.transform = ''; await Promise.all(L); 끝(); }
 }
 document.addEventListener('touchend', () => 손뗌(false)); document.addEventListener('touchcancel', () => 손뗌(true));
@@ -418,7 +425,7 @@ addEventListener('pointerup', () => {
 });
 let 쓸림 = 0; addEventListener('pointerup', 놓음); addEventListener('pointercancel', 놓음);
 let 누름 = false;
-app.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || 누름 && b.dataset.a !== 'hwm' || Date.now() - 쓸림 < 400) return; 누름 = true; try { await 할[b.dataset.a](b.dataset.v); } catch (x) { 말 = '저장하지 못함: ' + x.message; 가({ v: 'home' }); } finally { 누름 = false; } });
+for (const 칸 of [app, 독]) 칸.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || 누름 && b.dataset.a !== 'hwm' || Date.now() - 쓸림 < 400) return; 누름 = true; try { await 할[b.dataset.a](b.dataset.v); } catch (x) { 말 = '저장하지 못함: ' + x.message; 가({ v: 'home' }); } finally { 누름 = false; } });
 파일칸.addEventListener('change', async () => { const f = 파일칸.files[0]; if (!f) return; try { await 받아들임(await f.text()); 말 = ''; } catch (e) { 말 = '불러오지 못함: ' + (e instanceof SyntaxError ? '상담 자료 파일이 아님' : e.message); } 가({ v: 'home', toast: '' }); });
 const 연락칸 = Object.assign(document.createElement('input'), { type: 'file', id: '연락처', accept: '.vcf,text/vcard,text/x-vcard', hidden: true }); document.body.append(연락칸);
 연락칸.addEventListener('change', async () => { const f = 연락칸.files[0]; if (!f) return; try { const { 담, 못 } = 연락처(await f.text()), 새 = Object.keys(담).filter(k => !번호들[k]), 다 = Object.keys(담).filter(k => 번호들[k] && 숫(번호들[k]) !== 담[k]).length; for (const k of 새) 번호들[k] = 담[k]; await 넣기('번호', 번호들); S.번알 = [`번호 ${새.length}개를 넣었어요`, 다 && `적어 둔 것과 다른 ${다}개는 그대로`, 못.length && `누구인지 몰라 뺀 이름: ${못.join(', ')}`].filter(Boolean).join('. '); } catch (e) { S.번알 = '파일을 읽지 못했어요: ' + e.message; } 그림(); });
