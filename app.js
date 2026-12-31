@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 38, 내칸 = 'phone-v' + 판;
+const 판 = 39, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -119,20 +119,22 @@ function 살짝(다시) {
   const z = document.getElementById('시험글'), n = z && document.createRange().createContextualFragment(연결시험줄()).getElementById('시험글'); if (n) z.textContent = n.textContent;
 }
 // ── 의심되는 공지(12-31 14:26 선생님): 노트북이 저절로 넣고 남은 것만 여기서 물음. 통화 화면 · 글 치는 중에는 안 띄움. 어느 쪽에서 답해도 다음 주고받기 때 반대쪽에서 사라짐(먼저 누른 쪽이 이김)
-let 나중 = {}, 고칠 = '';
+let 나중 = {}, 고칠 = '', 자세 = '';
+// (2027-01-01) [자세히 보기] — 진도표에서 달라지는 칸만 전 → 새로
+const 견줌줄 = L => { const 같 = (a, b) => String(a || '').replace(/[\s,.]/g, '') === String(b || '').replace(/[\s,.]/g, ''), 줄 = L.map(r => ({ 날: r.날, 칸: !r.새 ? ['<p><strong>새 표에 없는 날</strong></p>'] : ['담임', '부담임', '비고'].map((k, i) => r.전 && 같(r.전[i], r.새[i]) || !r.전 && !r.새[i] ? '' : `<p>${k}${r.전?.[i] ? ` <s>${esc(r.전[i])}</s>` : ''}<br>${r.새[i] ? `<b>${esc(r.새[i])}</b>` : '<strong>빈칸이 됨</strong>'}</p>`).filter(Boolean) })).filter(r => r.칸.length); return `<div class="의견"><p class="s">바뀌는 날 ${줄.length} · 줄 그은 것이 지금 표</p>${줄.map(r => `<div><small>${esc(r.날)}</small>${r.칸.join('')}</div>`).join('')}</div>`; };
 const 확인할것 = () => (P?.확인할것 || []).filter(c => !고침.some(e => e.종류 === '수신함' && e.건 === c.id && !처리됨(e)));
 function 의심() {
   const L = 확인할것(), c = L.find(c => !나중[c.id]); let b = document.getElementById('의심'); const 됨 = c && !['stu', 'end', 'num', 'send', 'help', 'prom'].includes(S.v) && !(document.activeElement?.matches?.('input,textarea') && !b?.contains(document.activeElement));
   if (!됨) { if (!c || ['stu', 'end', 'num', 'send', 'help', 'prom'].includes(S.v)) b?.remove(); return; }
-  const 열 = JSON.stringify([c, L.length, 고칠]); if (b?.dataset.열 === 열 || b?.contains(document.activeElement) && document.activeElement.matches('input')) return;
+  const 열 = JSON.stringify([c, L.length, 고칠, 자세]); if (b?.dataset.열 === 열 || b?.contains(document.activeElement) && document.activeElement.matches('input')) return;
   if (!b) { b = document.createElement('div'); b.id = '의심'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', '확인할 공지'); document.body.append(b); b.addEventListener('click', 의심누름); }
   b.dataset.열 = 열; const 고 = 고칠 === c.id, 막 = c.줄.some(z => z.막힘), 표 = c.줄.some(z => /진도표|내신 기간 표/.test(z.어디)), 칸 = (z, k, 말) => `<input type="text" aria-label="${말}" placeholder="${말}" data-n="${esc(z.번호)}" data-k="${k}" value="${esc(z[k])}">`;
-  b.innerHTML = `<div class="의판"><div class="top"><h2>확인해 주세요${L.length > 1 ? ` <span class="n">${L.length}</span>` : ''}</h2><button data-의="나중">나중에</button></div><p class="s">${esc(c.받은)}</p><b class="의제">${esc(c.제목)}</b>${c.줄.map(z => `<div class="의줄"><small>${esc(z.어디)}</small><p>${esc([z.학생 || z.반, z.글, z.날짜 && 글날(때(z.날짜)), z.시각].filter(Boolean).join(' · '))}</p><strong>${esc(z.까닭.join(' · '))}</strong>${고 ? 칸(z, '글', '내용') + 칸(z, '날짜', '날짜 2027-01-02') + 칸(z, '학생', '학생 이름') + 칸(z, '반', '반 이름') : ''}</div>`).join('') || `<div class="의줄"><strong>${esc(c.까닭 || '글을 읽지 못했어요')}</strong></div>`}${표 && c.줄.length ? '<p class="s">표를 고치는 것은 노트북에서 돼요.</p>' : ''}<div class="의단">${c.줄.length ? (고 ? '<button class="go" data-의="고침">고쳐서 넣기</button>' : (막 ? '' : '<button class="go" data-의="그대로">그대로 넣기</button>') + (표 ? '' : `<button class="${막 ? 'go' : 'sec'}" data-의="고칠">수정하기</button>`)) : ''}<button class="sec" data-의="안넣기">넣지 않기</button></div></div>`;
+  b.innerHTML = `<div class="의판"><div class="top"><h2>확인해 주세요${L.length > 1 ? ` <span class="n">${L.length}</span>` : ''}</h2><button data-의="나중">나중에</button></div><p class="s">${esc(c.받은)}</p><b class="의제">${esc(c.제목)}</b>${c.줄.map(z => `<div class="의줄"><small>${esc(z.어디)}</small><p>${esc([z.학생 || z.반, z.글, z.날짜 && 글날(때(z.날짜)), z.시각].filter(Boolean).join(' · '))}</p>${z.견줌 ? z.까닭.map(t => `<strong>${esc(t)}</strong>`).join('') + `<button class="sec 의자" data-의="자세" aria-expanded="${자세 === c.id}">${자세 === c.id ? '접기' : '자세히 보기'}</button>${자세 === c.id ? 견줌줄(z.견줌) : ''}` : `<strong>${esc(z.까닭.join(' · '))}</strong>`}${고 ? 칸(z, '글', '내용') + 칸(z, '날짜', '날짜 2027-01-02') + 칸(z, '학생', '학생 이름') + 칸(z, '반', '반 이름') : ''}</div>`).join('') || `<div class="의줄"><strong>${esc(c.까닭 || '글을 읽지 못했어요')}</strong></div>`}${표 && c.줄.length ? '<p class="s">표를 고치는 것은 노트북에서 돼요.</p>' : ''}<div class="의단">${c.줄.length ? (고 ? '<button class="go" data-의="고침">고쳐서 넣기</button>' : (막 ? '' : '<button class="go" data-의="그대로">그대로 넣기</button>') + (표 ? '' : `<button class="${막 ? 'go' : 'sec'}" data-의="고칠">수정하기</button>`)) : ''}<button class="sec" data-의="안넣기">넣지 않기</button></div></div>`;
   b.dataset.id = c.id;
 }
 async function 의심누름(e) {
   const t = e.target.closest('[data-의]'), b = e.currentTarget, id = b.dataset.id; if (!t) return; const 답 = t.dataset.의;
-  if (답 === '나중') 나중[id] = 1; else if (답 === '고칠') { 고칠 = id; } else {
+  if (답 === '나중') 나중[id] = 1; else if (답 === '고칠') { 고칠 = id; } else if (답 === '자세') { 자세 = 자세 === id ? '' : id; } else {
     const 줄 = {}; if (답 === '고침') b.querySelectorAll('input').forEach(i => { if (i.value.trim()) (줄[i.dataset.n] ||= {})[i.dataset.k] = i.value.trim(); });
     고침.push({ 고침id: crypto.randomUUID(), 종류: '수신함', id: '', 건: id, 답, 줄, 시각: Date.now() }); await 넣기('고침', 고침); 고칠 = ''; 주고받기(); 알리기(답 === '안넣기' ? '넣지 않아요' : '노트북에 넣을게요');
   }
@@ -307,7 +309,7 @@ const 그림들 = {
 const 종이 = '<svg class="살" viewBox="0 0 60 60" aria-hidden="true"><path d="M4 28 56 4 29 36z"/><path d="M56 4 38 56 29 36z"/></svg>';
 // 노란 칸 = 다음 상담 전화. 수업이 있든 쉬는 날이든 늘 먼저, 다 했어도 크기 그대로(12-28 18:18 선생님)
 function 지금칸(전화) {
-  if (!전화.length) return `<button class="지금" data-a="list"><small>상담 전화</small><strong>다 했어요</strong>${종이}</button>`;
+  if (!전화.length) return `<button class="지금" data-a="list"><small>${다음시험() ? '다음 상담' : '상담 전화'}</small><strong>${다음시험()?.이름 || '다 했어요'}</strong>${종이}</button>`;
   const x = 전화[0]; return `<button class="지금" data-a="open" data-v="${esc(x.id)}"><small>다음 전화</small><strong>${esc(x.이름)}</strong><em>${esc([x.반, 오른쪽(x)].filter(Boolean).join(', '))}</em>${x.점수 ? `<i>${esc(x.점수)}</i>` : 종이}</button>`;
 }
 // ── 담임반 두 칸: 이름·요일·비우는 달은 폰에서 고침(반이 바뀌면 [우리 반] → 담임반 칸 고치기). 아래는 처음 값일 뿐
@@ -340,13 +342,15 @@ const 시험줄 = () => 시험들().map(e => { const L = e.학생.map(학).filte
 // 반 이름 아래: 다음 수업(진도표)과 받은 공지에서 온 반 메모
 const 반말 = b => { const 오 = 키(new Date()), z = Object.entries(P.반정보?.[b]?.진도 || {}).filter(([d]) => d >= 오).sort()[0]; return [z && `<p class="반말"><b>${z[0] === 오 ? '오늘' : 글날(때(z[0]))} 수업</b> ${esc(z[1])}</p>`, ...(P.반메모?.[b] || []).slice(0, 3).map(m => `<p class="반말">${esc(m.글)}${m.때 ? ` <small>${글날(때(m.때)).replace(/\(.*/, '')}</small>` : ''}</p>`)].filter(Boolean).join(''); };
 const 반줄 = () => { const L = P.학생.filter(x => !x.쉼), 이 = 반이름들(), 숨 = 이.filter(숨김); return [...이.filter(b => !숨김(b)), ...(L.some(x => !x.반) ? [''] : [])].map(b => { const m = L.filter(x => x.반 === b), n = 반들().find(r => r.이름 === b)?.학생.length || 0; return `<h2 class="반머">${esc(b || '반 없음')}${b ? `<button data-a="hide" data-v="${esc(b)}">숨기기</button>` : ''}</h2>${반말(b)}` + (m.map(x => 한줄(x, '', false)).join('') || `<p class="s">${n}명</p>`); }).join('') + (숨.length ? `<details class="숨칸"${S.숨펼 ? ' open' : ''}><summary>숨긴 반 ${숨.length}</summary>${숨.map(b => `<div class="일 결"><span><em>${esc(b)}</em></span><button data-a="show" data-v="${esc(b)}">다시 보이기</button></div>`).join('')}</details>` : ''); };
+// (2027-01-01 선생님) 남은 전화가 없고 그 시험 철이 지났으면 저절로 다음 시험으로. 철: 1~5월 1학기 중간 · 6~8월 1학기 기말 · 9~11월 2학기 중간 · 12월 2학기 기말
+const 다음시험 = () => { const m = /(\d{4})\D*([12])\s*학기\s*(중간|기말)/.exec(P.시험 || ''), d = new Date(), 달 = d.getMonth() + 1, 철 = 달 < 6 ? 0 : 달 < 9 ? 1 : 달 < 12 ? 2 : 3; return m && d.getFullYear() * 4 + 철 > m[1] * 4 + (m[2] - 1) * 2 + (m[3] === '기말' ? 1 : 0) && !남은전화().length ? { 해: d.getFullYear(), 이름: ['1학기 중간', '1학기 기말', '2학기 중간', '2학기 기말'][철] } : null; };
 const 남은전화 = () => { const o = 키(new Date()), 순 = x => { const e = 결과(x.id), g = 걸음(x); if (g) return g.순; return !e ? 0 : e.결과 === '다시 걸기' && e.날짜 <= o ? -1 : 1; }; return P.학생.filter(x => !x.쉼 && !x.상담밖 && !끝남(x)).map((x, i) => [순(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); };
 function 줄들() {
   if (S.v === 'find' && !S.q.trim()) return '';
   const q = S.q.replace(/\s/g, ''), 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖); let L;
   if (q) L = P.학생.filter(x => x.이름.includes(q) || 핵심.초성(x.이름).includes(q)); else if (S.tab === 1) L = 대상.filter(끝남).sort((a, b) => 지트끝(a) - 지트끝(b));
   else L = 남은전화();
-  return L.map((x, k) => 한줄(x, !q && !S.tab && !k ? ' next' : '')).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 통화한 학생이 없습니다.' : '전화할 학생이 없습니다.'}</p>`;
+  return L.map((x, k) => 한줄(x, !q && !S.tab && !k ? ' next' : '')).join('') || `<p class="s" style="padding:26px 0">${q ? '그런 이름이 없습니다.' : S.tab ? '아직 통화한 학생이 없습니다.' : 다음시험() ? '지금은 전화할 학생이 없습니다. 시험이 끝나고 노트북에서 상담을 열면 여기에 나옵니다.' : '전화할 학생이 없습니다.'}</p>`;
 }
 const 한줄 = (x, 꼴, 반 = true) => `<button class="row${typeof 꼴 === 'string' ? 꼴 : ''}" data-a="open" data-v="${esc(x.id)}"><b>${esc(x.이름)}</b><span class="n">${esc(x.점수 || '–')}<small>${esc(오른쪽(x))}</small></span><span class="s">${esc([반 !== false && x.반, x.학교, x.코드 === 'wait' ? '시험지 아직' : '', 말할것(할일들(x)).length ? `말씀드릴 것 ${말할것(할일들(x)).length}` : ''].filter(Boolean).join(' · '))}</span></button>`;
 // 할 말 한 장에 한 문장. 차례: 지난 통화 뒤 한 일 → 먼저 묻기 → 할 말 → 전할 소식
@@ -366,8 +370,9 @@ const 화면 = {
     return `<div class="첫판"><div class="머"><button class="날" data-a="info" aria-label="앱 상태"><b>${d.getMonth() + 1}월 ${d.getDate()}일</b> ${'일월화수목금토'[d.getDay()]}요일<small id="맞춤">${esc(맞춤글())}</small></button><button data-a="find" aria-label="이름 찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg></button></div>${지금칸(전화)}<div class="알">${연결시험줄()}<div id="새판">${새판줄()}</div>${할말}</div><div class="둘">${칸들().map(반한칸).join('')}</div></div>`;
   },
   list() {
-    const 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖), n = 대상.filter(끝남).length;
-    return `${연결시험줄()}<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<div class="top"><h1>상담 전화</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)}</p>${찾기칸()}<div class="tabs" data-k="${S.tab || 0}"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">전화 남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${S.tab === 1}">통화함 ${n}</button></div>${설정.보내기 && !S.tab && 보낼차례().length ? `<button class="news" style="margin:10px 0 0" data-a="sendall">상담 전 글, 한 명씩 보내기 <b>${보낼차례().length}명</b> ›</button>` : ''}<div id="rows">${줄들()}</div><div style="height:30px"></div>`;
+    const 대상 = P.학생.filter(x => !x.쉼 && !x.상담밖), n = 대상.filter(끝남).length, 다음 = 다음시험();
+    if (다음 && !대상.length) return `${연결시험줄()}<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<h1>상담 전화</h1><p class="s">다음 상담은 ${다음.해} ${다음.이름}</p>${찾기칸()}<div id="rows">${줄들()}</div><div style="height:30px"></div>`;
+    return `${연결시험줄()}<div id="새판">${새판줄()}</div>${바('home', '메뉴', '상담 전화')}<div class="top"><h1>상담 전화</h1><span class="n">${n} / ${대상.length}</span></div><p class="s">${esc(P.시험)}${다음 ? ` 끝 · 다음은 ${다음.해} ${다음.이름}` : ''}</p>${찾기칸()}<div class="tabs" data-k="${S.tab || 0}"><button data-a="tab" data-v="0" aria-pressed="${!S.tab}">전화 남음 ${대상.length - n}</button><button data-a="tab" data-v="1" aria-pressed="${S.tab === 1}">통화함 ${n}</button></div>${설정.보내기 && !S.tab && 보낼차례().length ? `<button class="news" style="margin:10px 0 0" data-a="sendall">상담 전 글, 한 명씩 보내기 <b>${보낼차례().length}명</b> ›</button>` : ''}<div id="rows">${줄들()}</div><div style="height:30px"></div>`;
   },
   find() { return `${바('home', '메뉴', '이름 찾기')}${찾기칸()}<div id="rows">${줄들()}</div>`; },
   info() { return `${바('home', '')}<h1>앱 상태</h1><p class="s">노트북 자료 ${esc(P?.만든때.slice(5, 16) || '없음')}</p>${상태칸().replace('<details>', '<details open>')}`; },
