@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 35, 내칸 = 'phone-v' + 판;
+const 판 = 36, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -90,6 +90,27 @@ function 살짝(다시) {
   if (다시) { const y = scrollY, o = app.querySelector('details')?.open; 그림(); if (o) app.querySelector('details').open = true; scrollTo(0, y); } else { const t = document.getElementById('맞춤'); if (t) t.textContent = 맞춤글(); }
   const z = document.getElementById('시험글'), n = z && document.createRange().createContextualFragment(연결시험줄()).getElementById('시험글'); if (n) z.textContent = n.textContent;
 }
+// ── 의심되는 공지(12-31 14:26 선생님): 노트북이 저절로 넣고 남은 것만 여기서 물음. 통화 화면 · 글 치는 중에는 안 띄움. 어느 쪽에서 답해도 다음 주고받기 때 반대쪽에서 사라짐(먼저 누른 쪽이 이김)
+let 나중 = {}, 고칠 = '';
+const 확인할것 = () => (P?.확인할것 || []).filter(c => !고침.some(e => e.종류 === '수신함' && e.건 === c.id && !처리됨(e)));
+function 의심() {
+  const L = 확인할것(), c = L.find(c => !나중[c.id]); let b = document.getElementById('의심'); const 됨 = c && !['stu', 'end', 'num', 'send', 'help', 'prom'].includes(S.v) && !(document.activeElement?.matches?.('input,textarea') && !b?.contains(document.activeElement));
+  if (!됨) { if (!c || ['stu', 'end', 'num', 'send', 'help', 'prom'].includes(S.v)) b?.remove(); return; }
+  const 열 = JSON.stringify([c, L.length, 고칠]); if (b?.dataset.열 === 열 || b?.contains(document.activeElement) && document.activeElement.matches('input')) return;
+  if (!b) { b = document.createElement('div'); b.id = '의심'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', '확인할 공지'); document.body.append(b); b.addEventListener('click', 의심누름); }
+  b.dataset.열 = 열; const 고 = 고칠 === c.id, 막 = c.줄.some(z => z.막힘), 표 = c.줄.some(z => /진도표|내신 기간 표/.test(z.어디)), 칸 = (z, k, 말) => `<input type="text" aria-label="${말}" placeholder="${말}" data-n="${esc(z.번호)}" data-k="${k}" value="${esc(z[k])}">`;
+  b.innerHTML = `<div class="의판"><div class="top"><h2>확인해 주세요${L.length > 1 ? ` <span class="n">${L.length}</span>` : ''}</h2><button data-의="나중">나중에</button></div><p class="s">${esc(c.받은)}</p><b class="의제">${esc(c.제목)}</b>${c.줄.map(z => `<div class="의줄"><small>${esc(z.어디)}</small><p>${esc([z.학생 || z.반, z.글, z.날짜 && 글날(때(z.날짜)), z.시각].filter(Boolean).join(' · '))}</p><strong>${esc(z.까닭.join(' · '))}</strong>${고 ? 칸(z, '글', '내용') + 칸(z, '날짜', '날짜 2027-01-02') + 칸(z, '학생', '학생 이름') + 칸(z, '반', '반 이름') : ''}</div>`).join('') || `<div class="의줄"><strong>${esc(c.까닭 || '글을 읽지 못했어요')}</strong></div>`}${표 && c.줄.length ? '<p class="s">표를 고치는 것은 노트북에서 돼요.</p>' : ''}<div class="의단">${c.줄.length ? (고 ? '<button class="go" data-의="고침">고쳐서 넣기</button>' : (막 ? '' : '<button class="go" data-의="그대로">그대로 넣기</button>') + (표 ? '' : `<button class="${막 ? 'go' : 'sec'}" data-의="고칠">수정하기</button>`)) : ''}<button class="sec" data-의="안넣기">넣지 않기</button></div></div>`;
+  b.dataset.id = c.id;
+}
+async function 의심누름(e) {
+  const t = e.target.closest('[data-의]'), b = e.currentTarget, id = b.dataset.id; if (!t) return; const 답 = t.dataset.의;
+  if (답 === '나중') 나중[id] = 1; else if (답 === '고칠') { 고칠 = id; } else {
+    const 줄 = {}; if (답 === '고침') b.querySelectorAll('input').forEach(i => { if (i.value.trim()) (줄[i.dataset.n] ||= {})[i.dataset.k] = i.value.trim(); });
+    고침.push({ 고침id: crypto.randomUUID(), 종류: '수신함', id: '', 건: id, 답, 줄, 시각: Date.now() }); await 넣기('고침', 고침); 고칠 = ''; 주고받기(); 알리기(답 === '안넣기' ? '넣지 않아요' : '노트북에 넣을게요');
+  }
+  document.activeElement?.blur?.(); b.dataset.열 = ''; 의심();
+}
+setInterval(() => { if (!document.hidden) 의심(); }, 1500);
 const 맞춤글 = () => { const n = 고침.filter(e => !처리됨(e)).length; return 연결 && 맞춤 ? `${new Date(맞춤).toTimeString().slice(0, 5)} 맞춤${n ? `, 갈 것 ${n}` : ''}` : ''; };
 const 처리됨 = e => !!P?.처리한것?.includes(e.고침id);
 async function 받아들임(글) { const p = 핵심.읽기(글); if (!시험중 && p.시험 === '가짜' && 연결) throw new Error('시험용 자료'); if (P && p.만든때 < P.만든때) throw new Error('지금 것보다 오래된 자료'); await 넣기('자료', 글); P = p; await 처음숨김(); const 옛 = Date.now() - 14 * 864e5, n = 고침.length; 고침 = 고침.filter(e => e.종류 === '할일' || !처리됨(e) || !반일.includes(e.종류) && e.시각 > 옛); if (n !== 고침.length) await 넣기('고침', 고침); }
@@ -268,7 +289,7 @@ function 반한칸(c, i) {
 function 메뉴() {
   const 전화 = 남은전화().length, L = 모든할일(), 일 = 할것(L).length, 말 = 말할것(L).length, 결 = 결석들().length + 자남().length, 시 = 시험들()[0], 숙 = 남은검사();
   const 칸 = (a, 이름, 배, 읽) => `<button data-a="${a}"${a === S.v ? ' aria-current="page"' : ''} aria-label="${esc(읽)}">${그림표(a)}${이름}${배 ? `<u>${esc(배)}</u>` : ''}</button>`;
-  return `<nav class="타">${칸('list', '전화', 전화, `상담 전화, 남은 것 ${전화}`)}${칸('todo', '할 일', 일 + 말, ['할 일', 일 && `남은 것 ${일}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(', '))}${칸('hwc', '숙제', 숙, `숙제 검사, 남은 반 ${숙}`)}${칸('abs', '결석', 결, `결석 확인 ${결}명`)}${칸('exam', '시험', 시 && 며칠(시.날짜) >= -14 ? 디(시.날짜) : '', `시험 일정${시 ? ', ' + 시.학교 + ' ' + 디(시.날짜) : ''}`)}${칸('cls', '우리 반', 0, '우리 반')}</nav>`;
+  return `${확인할것().length ? `<button class="의띠" data-a="의보">확인할 공지 ${확인할것().length}</button>` : ''}<nav class="타">${칸('list', '전화', 전화, `상담 전화, 남은 것 ${전화}`)}${칸('todo', '할 일', 일 + 말, ['할 일', 일 && `남은 것 ${일}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(', '))}${칸('hwc', '숙제', 숙, `숙제 검사, 남은 반 ${숙}`)}${칸('abs', '결석', 결, `결석 확인 ${결}명`)}${칸('exam', '시험', 시 && 며칠(시.날짜) >= -14 ? 디(시.날짜) : '', `시험 일정${시 ? ', ' + 시.학교 + ' ' + 디(시.날짜) : ''}`)}${칸('cls', '우리 반', 0, '우리 반')}</nav>`;
 }
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
 // 노트북이 처리한 기록은 노트북 상태를 따른다(그 뒤 노트북에서 고친 것이 보이게)
@@ -445,6 +466,7 @@ async function 다시고침(e, o) { Object.assign(e, o, { 원래: e.원래 || e.
 app.addEventListener('change', async e => { if (e.target.id !== '기한') return; const h = 찾은일(), 결 = document.getElementById('결과').value; if (h && e.target.value !== h.날) { await 할일고침(h.x, h.번호, h.글, { 상태: h.상태, 결과: 결, 기한: e.target.value }); document.querySelector('.기한줄 span').textContent = '기한 · 저장됨'; } });
 app.addEventListener('input', e => { if (e.target.id === '단글') { 단.글 = e.target.value; 넣기('단체', 단); document.getElementById('단추').innerHTML = 단단추(); } if (e.target.id === 'q') { S.q = e.target.value; document.getElementById('rows').innerHTML = 줄들(); } });
 const 할 = {
+  의보: () => { 나중 = {}; 의심(); },
   home: () => 가({ v: 'home', q: '' }), out: () => 가(뒤상태()), exam: () => 가({ v: 'exam', toast: '' }), cls: () => 가({ v: 'cls', toast: '', 숨펼: false }), abs: () => { 가({ v: 'abs', toast: '' }); 피디받기(); }, list: () => 가({ v: 'list', q: '' }), tab: v => 가({ tab: +v, q: '', toast: '' }), open: v => { 커 = S.v === 'home' ? 잰(app.querySelector('.지금')) : null; 가({ 뒤: S.v, v: 'stu', i: v, k: 0, 탭: 0, say: '', toast: '', 온곳: '' }); }, stu: () => 가({ v: 'stu' }), help: () => 가({ v: 'help', say: '' }), say: v => 가({ say: v }), end: () => 가({ v: 'end' }),
   r: async v => { await 남김(v); 가(v === '상담함' ? { v: 'prom', 넣기: 0, 글: '', 통화: '' } : { v: 온데(), tab: 0, q: '', toast: S.i }); }, again: async v => { await 남김('다시 걸기', v); 가({ v: 온데(), tab: 0, q: '', toast: S.i }); },
   done: async () => { const t = document.getElementById('약속').value.trim(), r = 핵심.뽑기(t); S.글 = t; S.후보 = r.줄; { const c = document.getElementById('통화한날').value, 오 = 키(new Date()); S.통화 = c && c !== 오 ? c : 핵심.통화날(t) || 오; } if (!t && S.넣기) return 가({ v: 'stu' }); if (r.바로) return 할.keep(); 가({ v: 'picks' }); 켬그림(); },
