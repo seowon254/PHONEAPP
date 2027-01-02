@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 41, 내칸 = 'phone-v' + 판;
+const 판 = 42, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -219,7 +219,8 @@ function 숙제(id) {
   return { 기록: [...기.values()].sort((a, b) => b.날.localeCompare(a.날)), 밀림: [...밀].map(([글, 때]) => ({ 글, 때 })).sort((a, b) => a.때.localeCompare(b.때)) };
 }
 // ── 숙제 검사(12-29 22:14 확정, D-113): 덜 한 학생만 누름. 숙제 하나 = 반·날·책, 학생마다 '안 한 쪽'만 적음(안 적으면 다 함)
-const 책들 = ['숙제장', 'SAT', '개념+유형', '프린트'], 숙마 = (종류, id, 번호) => 고침.findLast(e => e.종류 === 종류 && e.id === id && e.번호 === 번호 && !처리됨(e));
+// 개념+유형 교재 = 개념편 · 유형편 두 권. 방학에는 유형편만 냄(2027-01-02 선생님) → 저장 이름 '개념+유형' = 유형편. 개념편을 내게 되면 '개념편'을 따로 더할 것
+const 책들 = ['숙제장', 'SAT', '개념+유형', '프린트'], 책이름 = { '개념+유형': '유형편' }, 숙마 = (종류, id, 번호) => 고침.findLast(e => e.종류 === 종류 && e.id === id && e.번호 === 번호 && !처리됨(e));
 function 낸숙제(반) {
   const m = new Map((P.숙제검사?.낸?.[반] || []).map(x => [x.id, x]));
   for (const e of 고침) if (e.종류 === '숙제냄' && e.반 === 반 && !처리됨(e)) e.값 ? m.set(e.번호, { id: e.번호, 책: e.책, 날: e.날, 쪽: e.쪽 }) : m.delete(e.번호);
@@ -229,7 +230,7 @@ function 낸숙제(반) {
 const 이번날 = 반 => 낸숙제(반).filter(x => x.날 < 키(new Date())).at(-1)?.날 || '', 이번것 = 반 => 낸숙제(반).filter(x => x.날 === 이번날(반)), 지난것 = 반 => 낸숙제(반).filter(x => x.날 < 이번날(반));
 const 안한 = (id, x) => { const L = 숙마('쪽', id, x.id)?.값 ?? P.숙제검사?.안?.[id]?.[x.id] ?? []; return x.쪽.filter(p => L.includes(p)); }, 회 = 반 => 반 + '|' + 이번날(반);
 const 숙결 = (id, 반) => 숙마('숙결', id, 회(반))?.값 ?? (P.숙제검사?.결?.[id] || []).includes(회(반)), 숙끝 = 반 => 숙마('숙끝', '', 회(반))?.값 ?? (P.숙제검사?.끝 || []).includes(회(반));
-const 짧날 = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, 책글 = x => x.책 === '숙제장' ? `날짜별 과제: ${짧날(x.날)}` : x.책, 날책 = x => x.책 === '숙제장' ? 책글(x) : `${월일(x.날)} ${x.책}`;
+const 짧날 = d => `${+d.slice(5, 7)}/${+d.slice(8)}`, 책글 = x => x.책 === '숙제장' ? `날짜별 과제: ${짧날(x.날)}` : 책이름[x.책] || x.책, 날책 = x => x.책 === '숙제장' ? 책글(x) : `${월일(x.날)} ${책글(x)}`;
 const 셈 = (id, L) => L.reduce((n, x) => n + 안한(id, x).length, 0), 숙글 = (id, 반) => { const n = 셈(id, 이번것(반)), p = 셈(id, 지난것(반)); return [숙결(id, 반) ? '결석' : n ? `${n}쪽 안 함` : '', p ? `밀린 ${p}쪽` : ''].filter(Boolean).join(' · '); };
 const 쪽적기 = (id, L) => 적기(L.map(([x, 안]) => ({ 종류: '쪽', id, 반: S.반, 번호: x.id, 값: x.쪽.filter(p => 안.includes(p)) }))), 월일 = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`, 숙찾 = i => 낸숙제(S.반).find(x => x.id === i);
 // ── 오늘 낸 숙제(12-30 15:08 확정, D-117): 날짜는 가장 가까운 수업 날로 저절로, 끝 쪽만 누르면 칠해짐. 쪽 = 학생용 책에 찍힌 쪽(DQ 후보가 이것으로 나옴)
@@ -245,7 +246,7 @@ const 가까운날 = 반 => { const 오 = 때(키(new Date())), 멈 = d => Math.
 const 과제쪽 = (반, d) => { const w = 교재(반); if (!w || !w.요일.includes(요글(d))) return null; const 첫 = d.slice(0, 5) + w.과제[0]; if (d < 첫 || d > d.slice(0, 5) + w.과제[1]) return null; const n = 잇쪽(0, Math.round((때(d) - 때(첫)) / 864e5)).filter(k => w.요일.includes(요글(더날(첫, k)))).length - 1; const 하 = w.하루쪽 || 6; return 잇쪽(w.첫쪽 + n * 하, w.첫쪽 + n * 하 + 하 - 1); };
 const 그날프린트 = (반, d) => { const r = (P.수업자료?.줄 || []).findLast(r => r.반 === 반 && r.날 === d && r.종류 === '프린트'); return r ? { 이름: r.이름.replace(/^\d{4} [^_]*_/, ''), 쪽수: r.쪽수 || 0 } : null; };
 // 개념+유형(2027-01-02 선생님): 단원 쪽은 교재정보.json의 그 학년 '개념유형' [[단원, 첫 쪽, 끝 쪽]]이 있으면 그것, 없으면 20쪽씩
-const 낼책들 = { S: 'SAT', G: '개념+유형', P: '프린트' }, 스무쪽 = Array.from({ length: 16 }, (_, i) => [`${i * 20 + 1}~${i * 20 + 20}쪽`, i * 20 + 1, i * 20 + 20]);
+const 낼책들 = { S: 'SAT', G: '유형편', P: '프린트' }, 스무쪽 = Array.from({ length: 16 }, (_, i) => [`${i * 20 + 1}~${i * 20 + 20}쪽`, i * 20 + 1, i * 20 + 20]);
 const 앞쪽 = (반, 날, 책) => { const x = 낸숙제(반).filter(x => x.책 === 책 && x.날 < 날).at(-1); return x ? Math.max(...x.쪽) + 1 : 0; };
 function 낼열기(반, 날) {
   const 있 = Object.fromEntries(낸숙제(반).filter(x => x.날 === 날).map(x => [x.책, x.쪽])), 앞 = 앞쪽(반, 날, 'SAT'), 개앞 = 앞쪽(반, 날, '개념+유형'), w = 교재(반), 과 = 과제쪽(반, 날) || 있.숙제장 || null, L = 수업날들(반);
@@ -253,7 +254,7 @@ function 낼열기(반, 날) {
 }
 // 긴 범위에서 몇 쪽만 뺐으면 '27~50쪽 중 7쪽 뺌'
 const 줄인쪽 = L => { const t = 쪽글(L); return t.split(',').length > 2 ? `${L[0]}~${L.at(-1)}쪽 중 ${L.at(-1) - L[0] + 1 - L.length}쪽 뺌` : t; };
-const 낼줄 = () => { const q = S.낼; return [q.켬 && ['날짜별 과제', 짧날(q.날)], q.R.S && ['SAT', 쪽글(q.R.S)], q.R.G && ['개념+유형', 쪽글(q.R.G)], q.R.P && ['프린트' + (q.프 ? ' ' + q.프.이름 : ''), 쪽글(q.R.P)]].filter(Boolean); };
+const 낼줄 = () => { const q = S.낼; return [q.켬 && ['날짜별 과제', 짧날(q.날)], q.R.S && ['SAT', 쪽글(q.R.S)], q.R.G && ['개념+유형 유형편', 쪽글(q.R.G)], q.R.P && ['프린트' + (q.프 ? ' ' + q.프.이름 : ''), 쪽글(q.R.P)]].filter(Boolean); };
 const 낼글 = () => `${S.반} ${월일(S.낼.날)} 숙제\n${낼줄().map(l => l.join(': ')).join('\n')}${S.낼.다음 ? `\n${긴날(S.낼.다음)}까지` : ''}`;
 function 낼칠() {
   const q = S.낼; if (!q || q.끝) return; const H = app.querySelector('[data-a=hwgh]');
