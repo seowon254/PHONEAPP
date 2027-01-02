@@ -2,7 +2,7 @@
 {
 const app = document.getElementById('app'), 파일칸 = document.getElementById('파일'), 시험중 = (() => { try { return 설정.실제 !== true && localStorage.getItem('연결시험') === '1'; } catch { return false; } })(), 연결 = !!설정.clientId && (시험중 || 설정.실제 === true); // 시험은 저장 칸이 따로(폰상담_시험) — 진짜 기록은 건드리지도 보내지도 않음
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
-const 판 = 42, 내칸 = 'phone-v' + 판;
+const 판 = 43, 내칸 = 'phone-v' + 판;
 let P = null, 고침 = [], 맞춤 = 0, 꼬리표 = '', 말 = '', 상태 = {}, S = { v: 'home', tab: 0, i: '', k: 0, q: '', say: '', toast: '' };
 
 // ── 폰 안 저장
@@ -149,7 +149,26 @@ async function 번호받기(b) {
   for (const [열, 번] of Object.entries(b)) { if (!됨번(번)) continue; if (!숫(번호들[열]) || 숫(번호들[열]) === 번자[열]) { if (숫(번호들[열]) !== 번) { 번호들[열] = 번; 바 = 1; } 번자[열] = 번; } }
   if (바) await 넣기('번호', 번호들); await 넣기('번자', 번자);
 }
-async function 받아들임(글) { const p = 핵심.읽기(글); if (!시험중 && p.시험 === '가짜' && 연결) throw new Error('시험용 자료'); if (P && p.만든때 < P.만든때) throw new Error('지금 것보다 오래된 자료'); if (p.번호부) { await 번호받기(p.번호부); delete p.번호부; 글 = JSON.stringify(p); } await 넣기('자료', 글); P = p; await 표시맞추기(); await 처음숨김(); const 옛 = Date.now() - 14 * 864e5, n = 고침.length; 고침 = 고침.filter(e => e.종류 === '할일' || !처리됨(e) || !반일.includes(e.종류) && e.시각 > 옛); if (n !== 고침.length) await 넣기('고침', 고침); }
+// (2027-01-02 19:49 선생님 "매번 물어보지 않게 해줘") 새 번호가 생기면 폰이 스스로 '새 연락처 n명'을 띄움 → 한 번 누르면 아이폰 연락처로. [들어갔어요]를 눌러야 노트북에 '보냄'으로 남고, 그 전에는 계속 떠 있음
+let 연락 = [], 연락단 = 0;
+const 새연락 = () => { const 간 = new Set(고침.filter(e => e.종류 === '연락처' && !처리됨(e)).flatMap(e => e.열들)); return 연락.filter(c => !간.has(c.열)); };
+const 명함 = L => { const 글 = s => String(s).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); return L.map(c => ['BEGIN:VCARD', 'VERSION:3.0', `UID:tonghap-${c.열}`, `N:${글(c.이름)};;;;`, `FN:${글(c.이름)}`, `TEL;TYPE=CELL,VOICE:${c.번호}`, `NOTE:${글(c.메모)}`, 'END:VCARD'].join('\r\n')).join('\r\n') + '\r\n'; };
+function 연락창() {
+  const L = 새연락(); let b = document.getElementById('연락'); if (!L.length) { b?.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = '연락'; b.className = '덮'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', '새 연락처'); document.body.append(b); b.addEventListener('click', 연락누름); }
+  b.innerHTML = 연락단 ? `<div class="의판"><div class="top"><h2>연락처에 들어갔나요?</h2><button data-연="닫기">나중에</button></div><p class="s">들어갔다고 하면 다시 묻지 않아요.</p><div class="의단"><button class="go" data-연="됨">들어갔어요</button><button class="sec" data-연="넣기">다시 넣기</button></div></div>`
+    : `<div class="의판"><div class="top"><h2>새 연락처 <span class="n">${L.length}</span></h2><button data-연="닫기">나중에</button></div><p class="s">아래 번호를 아이폰 연락처에 넣어요.</p>${L.map(c => `<div class="의줄"><p>${esc(c.이름)}</p><small>${esc(c.번호)}${c.바뀜 ? ' · 번호 바뀜' : ''}</small></div>`).join('')}<div class="의단 붙"><button class="go" data-연="넣기">연락처에 넣기</button><button class="sec" data-연="됨">이미 넣었어요</button></div></div>`;
+}
+async function 연락누름(e) {
+  const 답 = e.target.closest('[data-연]')?.dataset.연; if (!답) return; const L = 새연락();
+  if (답 === '닫기') { 연락단 = 0; e.currentTarget.remove(); return; }
+  if (답 === '됨') { 고침.push({ 고침id: crypto.randomUUID(), 종류: '연락처', id: '', 열들: L.map(c => c.열), 시각: Date.now() }); await 넣기('고침', 고침); 연락단 = 0; 연락창(); 그림(); 주고받기(); 알리기('이제 다시 묻지 않아요'); return; }
+  const f = new File([명함(L)], `새 연락처 ${L.length}명.vcf`, { type: 'text/vcard' });
+  try { if (!navigator.canShare?.({ files: [f] })) throw 0; await navigator.share({ files: [f] }); }
+  catch (x) { if (x?.name === 'AbortError') return; const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  연락단 = 1; 연락창();
+}
+async function 받아들임(글) { const p = 핵심.읽기(글); if (!시험중 && p.시험 === '가짜' && 연결) throw new Error('시험용 자료'); if (P && p.만든때 < P.만든때) throw new Error('지금 것보다 오래된 자료'); if (p.번호부) { await 번호받기(p.번호부); delete p.번호부; 글 = JSON.stringify(p); } if (p.연락처) { 연락 = p.연락처; await 넣기('연락', 연락); delete p.연락처; 글 = JSON.stringify(p); } await 넣기('자료', 글); P = p; await 표시맞추기(); await 처음숨김(); const 옛 = Date.now() - 14 * 864e5, n = 고침.length; 고침 = 고침.filter(e => e.종류 === '할일' || !처리됨(e) || !반일.includes(e.종류) && e.시각 > 옛); if (n !== 고침.length) await 넣기('고침', 고침); }
 
 const 소식 = x => [...(x.따로 || []), ...(P.소식 || []).filter(n => !n.반 || n.반 === x.반)], 전했나 = (x, n) => 고침.findLast(e => e.종류 === '전함' && e.id === x.id && e.소식 === n.id && !처리됨(e))?.값 ?? (x.전함 || []).includes(n.id), 남은소식 = x => 소식(x).filter(n => !전했나(x, n)).length;
 // ── 통화에서 나온 할 일: 할 → 함(말씀드릴 것) → 전함. 번호는 글에서 나오므로 자료를 다시 불러와도 체크가 남는다
@@ -335,7 +354,7 @@ function 반한칸(c, i) {
 function 메뉴() {
   const 전화 = 남은전화().length, L = 모든할일(), 일 = 할것(L).length + 놋일().length, 말 = 말할것(L).length, 결 = 결석들().length + 자남().length, 시 = 시험들()[0], 숙 = 남은검사();
   const 칸 = (a, 이름, 배, 읽) => `<button data-a="${a}"${a === S.v ? ' aria-current="page"' : ''} aria-label="${esc(읽)}">${그림표(a)}${이름}${배 ? `<u>${esc(배)}</u>` : ''}</button>`;
-  return `${확인할것().length ? `<button class="의띠" data-a="의보">확인할 공지 ${확인할것().length}</button>` : ''}<nav class="타">${칸('list', '전화', 전화, `상담 전화, 남은 것 ${전화}`)}${칸('todo', '할 일', 일 + 말, ['할 일', 일 && `남은 것 ${일}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(', '))}${칸('hwc', '숙제', 숙, `숙제 검사, 남은 반 ${숙}`)}${칸('abs', '결석', 결, `결석 확인 ${결}명`)}${칸('exam', '시험', 시 && 며칠(시.날짜) >= -14 ? 디(시.날짜) : '', `시험 일정${시 ? ', ' + 시.학교 + ' ' + 디(시.날짜) : ''}`)}${칸('cls', '우리 반', 0, '우리 반')}</nav>`;
+  return `${확인할것().length || 새연락().length ? `<div class="의띠">${확인할것().length ? `<button data-a="의보">확인할 공지 ${확인할것().length}</button>` : ''}${새연락().length ? `<button data-a="연보">새 연락처 ${새연락().length}</button>` : ''}</div>` : ''}<nav class="타">${칸('list', '전화', 전화, `상담 전화, 남은 것 ${전화}`)}${칸('todo', '할 일', 일 + 말, ['할 일', 일 && `남은 것 ${일}`, 말 && `말씀드릴 것 ${말}`].filter(Boolean).join(', '))}${칸('hwc', '숙제', 숙, `숙제 검사, 남은 반 ${숙}`)}${칸('abs', '결석', 결, `결석 확인 ${결}명`)}${칸('exam', '시험', 시 && 며칠(시.날짜) >= -14 ? 디(시.날짜) : '', `시험 일정${시 ? ', ' + 시.학교 + ' ' + 디(시.날짜) : ''}`)}${칸('cls', '우리 반', 0, '우리 반')}</nav>`;
 }
 // ── 자료 보기: 마지막 결과가 노트북 상태보다 먼저
 // 노트북이 처리한 기록은 노트북 상태를 따른다(그 뒤 노트북에서 고친 것이 보이게)
@@ -520,6 +539,7 @@ const 할 = {
   놋끝: async v => { const h = 놋일().find(h => h.번호 === v); if (!h) return; await 놋고침(v, true); 알리기('끝냈어요', () => 놋고침(v, false)); },
   사진: () => 사진칸.click(),
   의보: () => { 나중 = {}; 의심(); },
+  연보: () => { 연락단 = 0; 연락창(); },
   home: () => 가({ v: 'home', q: '' }), out: () => 가(뒤상태()), exam: () => 가({ v: 'exam', toast: '' }), cls: () => 가({ v: 'cls', toast: '', 숨펼: false }), abs: () => { 가({ v: 'abs', toast: '' }); 피디받기(); }, list: () => 가({ v: 'list', q: '' }), tab: v => 가({ tab: +v, q: '', toast: '' }), open: v => { 커 = S.v === 'home' ? 잰(app.querySelector('.지금')) : null; 가({ 뒤: S.v, v: 'stu', i: v, k: 0, 탭: 0, say: '', toast: '', 온곳: '' }); }, stu: () => 가({ v: 'stu' }), help: () => 가({ v: 'help', say: '' }), say: v => 가({ say: v }), end: () => 가({ v: 'end' }),
   r: async v => { await 남김(v); 가(v === '상담함' ? { v: 'prom', 넣기: 0, 글: '', 통화: '' } : { v: 온데(), tab: 0, q: '', toast: S.i }); }, again: async v => { await 남김('다시 걸기', v); 가({ v: 온데(), tab: 0, q: '', toast: S.i }); },
   done: async () => { const t = document.getElementById('약속').value.trim(), r = 핵심.뽑기(t); S.글 = t; S.후보 = r.줄; { const c = document.getElementById('통화한날').value, 오 = 키(new Date()); S.통화 = c && c !== 오 ? c : 핵심.통화날(t) || 오; } if (!t && S.넣기) return 가({ v: 'stu' }); if (r.바로) return 할.keep(); 가({ v: 'picks' }); 켬그림(); },
@@ -587,7 +607,7 @@ const 할 = {
   file: () => { 파일칸.value = ''; 파일칸.click(); }, login: 로그인,
   teston: () => { localStorage.setItem('연결시험', '1'); location.reload(); }, testoff: () => { localStorage.removeItem('연결시험'); location.reload(); },
   unlock: async () => { const e = await 꺼내기('잠긴것'), z = await 열쇠만들기((w => 시험중 && w === '1227' ? '연습암호1227' : w)(document.getElementById('암호').value.trim()), e); try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: 푼(e.iv) }, z.k, 푼(e.ct)); } catch { S.암호틀림 = 1; return 그림(); } S.암호틀림 = 0; await 넣기('열쇠', z); await 넣기('잠긴것', null); 말 = ''; await 주고받기(); 그림(); },
-  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } 번호들 = {}; 보낸 = {}; 건 = {}; 단 = { 글: '', 반: [], 뺀: [], 간: [] }; 반칸 = null; 자보 = []; 피디.clear(); 숨긴 = null; 자료보냄 = {}; 사진줄 = []; for (const k of ['자료보냄', '사진줄', '숨긴반', '자보', '반칸', '건때', '자료', '고침', '표', '전함', '열쇠', '잠긴것', '번호', '번자', '보냄', '단체']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'home', 지움: 0 }); }
+  wipe: async () => { if (!S.지움) { S.지움 = 1; 그림(); app.querySelector('details').open = true; return; } 번호들 = {}; 연락 = []; 보낸 = {}; 건 = {}; 단 = { 글: '', 반: [], 뺀: [], 간: [] }; 반칸 = null; 자보 = []; 피디.clear(); 숨긴 = null; 자료보냄 = {}; 사진줄 = []; for (const k of ['자료보냄', '사진줄', '숨긴반', '자보', '반칸', '건때', '자료', '고침', '표', '전함', '열쇠', '잠긴것', '번호', '번자', '연락', '보냄', '단체']) await 넣기(k, null); P = null; 고침 = []; 맞춤 = 0; 꼬리표 = ''; 말 = ''; 가({ v: 'home', 지움: 0 }); }
 };
 async function 칸고침(o) { 반칸 = 칸들().map((c, i) => i === S.칸 ? { ...c, ...o } : c); await 넣기('반칸', 반칸); 그림(); }
 app.addEventListener('change', async e => { const k = e.target.dataset?.영상; if (k === undefined) return; const i = k.lastIndexOf('|'), 글 = e.target.value.trim(), 링 = 유튜브(글); if (글 && !링) return 알리기('유튜브 링크가 아니에요. 링크를 다시 복사해 주세요.'); await 적기([{ 종류: '영상', id: '', 반: k.slice(0, i), 날: k.slice(i + 1), 값: 링 }]); 제자리(); });
@@ -633,7 +653,7 @@ async function 점검() {
     const 표 = await new Promise((ok, no) => { const r = 헌.transaction('칸').objectStore('칸').get('표'); r.onsuccess = () => ok(r.result); r.onerror = no; }); 헌.close(); if (표) await 넣기('표', { ...표, 끝: 0 }); indexedDB.deleteDatabase('폰상담_시험');
   } catch {}
   try { await 돌아옴(); } catch { 말 = '로그인'; }
-  try { 번호들 = await 꺼내기('번호') || {}; await 표시읽기(); 자보 = await 꺼내기('자보') || []; 고침 = await 꺼내기('고침') || []; 사진줄 = await 꺼내기('사진줄') || []; const 글 = await 꺼내기('자료'); if (글) P = 핵심.읽기(글); await 표시맞추기(); await 처음숨김();
+  try { 번호들 = await 꺼내기('번호') || {}; 연락 = await 꺼내기('연락') || []; await 표시읽기(); 자보 = await 꺼내기('자보') || []; 고침 = await 꺼내기('고침') || []; 사진줄 = await 꺼내기('사진줄') || []; const 글 = await 꺼내기('자료'); if (글) P = 핵심.읽기(글); await 표시맞추기(); await 처음숨김();
     if (자보.some(a => a.보냄)) { 자보.forEach(a => { if (a.보냄) 자료보냄[a.번호] = a.보냄; delete a.보냄; }); await 넣기('자보', 자보); await 넣기('자료보냄', 자료보냄); } // 35판까지의 '보냄' 옮김
     const 전 = await 꺼내기('전함'); if (전) { for (const [id, m] of Object.entries(전)) for (const [소식, a] of Object.entries(m)) 고침.push({ 고침id: crypto.randomUUID(), 종류: '전함', id, 소식, ...a }); await 넣기('고침', 고침); await 넣기('전함', null); } } // 3판에서 체크한 것 옮김
   catch (e) { 말 = '저장된 자료를 읽지 못함: ' + e.message; }
